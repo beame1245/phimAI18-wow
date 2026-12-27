@@ -1,7 +1,12 @@
 import unittest
 
+from PIL import Image
 from audio_engine import build_srt
-from server import extract_json, fallback_project, normalize_project
+from image_animation import (
+    _paste_sprite, _prepare_background,
+    background_art_prompt, character_art_prompt, character_pose_prompt
+)
+from server import extract_json, fallback_project, normalize_project, store_image_asset
 
 
 class CoreTests(unittest.TestCase):
@@ -33,14 +38,6 @@ class CoreTests(unittest.TestCase):
         self.assertIn("Xin chào.", result)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-from PIL import Image
-from image_animation import _paste_sprite, _prepare_background, background_art_prompt, character_art_prompt
-
-
 class ImageAnimationTests(unittest.TestCase):
     def test_background_motion_returns_portrait_canvas(self):
         background = Image.new("RGB", (900, 1600), (80, 120, 160))
@@ -62,6 +59,14 @@ class ImageAnimationTests(unittest.TestCase):
         prompt = background_art_prompt(location, visual)
         self.assertIn("Khu chợ", prompt)
         self.assertIn("No people", prompt)
+
+    def test_pose_prompt_preserves_reference_identity(self):
+        character = {"id": "char_01", "name": "Củ Hành", "appearance": "purple onion wearing a blue scarf"}
+        shot = {"action": "running through the market", "mood": "excited", "camera": "medium"}
+        prompt = character_pose_prompt(character, shot, {"style": "stylized cartoon"})
+        self.assertIn("same exact character", prompt)
+        self.assertIn("running through the market", prompt)
+        self.assertIn("blue scarf", prompt)
 
 
 if __name__ == "__main__":
