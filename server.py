@@ -516,13 +516,65 @@ def comfyui_status(config: dict) -> dict:
         return {"available": False, "device_count": 0}
 
 
-def comfyui_generate_image(prompt: str, config: dict, seed: int) -> bytes:
-    """Generate one SDXL image through a ComfyUI server with the standard API nodes."""
+
+def comfyui_upload_reference(image_path: Path, config: dict) -> str:
+    """Upload a local reference image to the configured ComfyUI input folder."""
+    import mimetypes
+    base = config.get("comfyui_url", DEFAULT_CONFIG["comfyui_url"]).rstrip("/")
+    boundary = "----Viettoon" + uuid.uuid4().hex
+    filename = image_path.name
+    mime = mimetypes.guess_type(filename)[0] or "image/png"
+    content = image_path.read_bytes()
+    body = (
+        b"--" + boundary.encode() + b"\r\n"
+        + b'Content-Disposition: form-data; name="image"; filename="' + filename.encode("utf-8") + b'"\r\n'
+        + b"Content-Type: " + mime.encode() + b"\r\n\r\n"
+        + content + b"\r\n"
+        + b"--" + boundary.encode() + b"\r\n"
+        + b'Content-Disposition: form-data; name="overwrite"\r\n\r\ntrue\r\n'
+        + b"--" + boundary.encode() + b"--\r\n"
+    )
+    request = urllib.request.Request(
+        base + "/upload/image", data=body,
+        headers={"Content-Type": "multipart/form-data; boundary=" + boundary},
+        method="POST"
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    name = result.get("name")
+    subfolder = result.get("subfolder", "")
+    if not name:
+        raise RuntimeError("ComfyUI không nhận được ảnh tham chiếu.")
+    return (subfolder + "/" if subfolder else "") + name
+
+
+def comfyui_make_reference_opaque(image_path: Path, output_path: Path):
+    from PIL import Image
+    image = Image.open(image_path).convert("RGBA")
+    background = Image.new("RGBA", image.size, (245, 242, 236, 255))
+    background.alpha_composite(image)
+    background.convert("RGB").save(output_path, "JPEG", quality=94)
+    return output_path
+
+def comfyui_generate_image(prompt: str, config: dict, seed: int, reference_path: Path | None = None, denoise: float = 1.0) -> bytes:
+    """Generate a portrait SDXL image, optionally guided by an uploaded reference frame."""
     base = config.get("comfyui_url", DEFAULT_CONFIG["comfyui_url"]).rstrip("/")
     checkpoint = config.get("comfyui_checkpoint", DEFAULT_CONFIG["comfyui_checkpoint"]).strip()
+    if reference_path:
+        reference_name = comfyui_upload_reference(reference_path, config)
+        latent_node = {
+            "8": {"class_type": "LoadImage", "inputs": {"image": reference_name}},
+            "2": {"class_type": "VAEEncode", "inputs": {"pixels": ["8", 0], "vae": ["1", 2]}}
+        }
+        sampler_denoise = max(0.25, min(0.8, float(denoise)))
+    else:
+        latent_node = {
+            "2": {"class_type": "EmptyLatentImage", "inputs": {"width": 768, "height": 1344, "batch_size": 1}}
+        }
+        sampler_denoise = 1.0
     workflow = {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoint}},
-        "2": {"class_type": "EmptyLatentImage", "inputs": {"width": 768, "height": 1344, "batch_size": 1}},
+        **latent_node,
         "3": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
         "4": {"class_type": "CLIPTextEncode", "inputs": {
             "text": "blurry, low quality, deformed anatomy, extra limbs, duplicate characters, text, watermark, logo, frame, border",
@@ -530,7 +582,7 @@ def comfyui_generate_image(prompt: str, config: dict, seed: int) -> bytes:
         }},
         "5": {"class_type": "KSampler", "inputs": {
             "seed": int(seed) % 2147483647, "steps": 24, "cfg": 7.0,
-            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0,
+            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": sampler_denoise,
             "model": ["1", 0], "positive": ["3", 0], "negative": ["4", 0], "latent_image": ["2", 0]
         }},
         "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
