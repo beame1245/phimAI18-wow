@@ -275,5 +275,5 @@ def shot_art_prompt(shot: dict, project: dict) -> str:
         ". Camera: " + str(shot.get("camera", "medium")) +
         ". Mood: " + str(shot.get("mood", "")) +
         ". Series art direction: " + str(project.get("visual_bible", {}).get("style", "")) +
-        ". Use the character reference image(s) supplied by the user as identity references."
+        ". Keep the established palette and environment design language."
     )
