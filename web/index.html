@@ -76,10 +76,10 @@ video{width:min(100%,390px);aspect-ratio:9/16;background:#03060c;border-radius:1
         </div>
       </div>
       <div class="panel">
-        <div class="section-head"><div><h2>Pipeline đang có</h2><p class="muted small">Những khâu được nối trong phiên bản đầu.</p></div></div>
-        <div class="metric" style="margin-bottom:9px"><div class="num">13</div><div class="cap">Bộ phận trong studio</div></div>
-        <div class="callout good">✓ Viết series bằng Ollama local<br>✓ Nhân vật & bối cảnh có hồ sơ<br>✓ Chia tập và storyboard<br>✓ Giọng đọc tiếng Việt + SRT<br>✓ Dựng cảnh 3D low-poly bằng Blender<br>✓ Ghép dọc 9:16 bằng FFmpeg</div>
-        <div class="callout warn" style="margin-top:10px">Đây là hoạt hình 3D cách điệu bằng hình khối và chuyển động camera. Chưa phải mô hình AI text-to-video chân thực.</div>
+        <div class="section-head"><div><h2>Nhà máy sản xuất series</h2><p class="muted small">Một nút gọi toàn bộ dây chuyền tự động.</p></div></div>
+        <div class="metric" style="margin-bottom:9px"><div class="num">14</div><div class="cap">Bộ phận trong studio</div></div>
+        <div class="callout good">✓ Viết mùa phim và dàn nhân vật<br>✓ Tạo ảnh nhân vật, bối cảnh và từng cảnh<br>✓ Tạo pose theo ảnh tham chiếu nhân vật<br>✓ Tự tách nền và ghép lớp ảnh<br>✓ Giọng Việt, phụ đề, ambience và SFX<br>✓ Render tất cả tập thành MP4 dọc 9:16</div>
+        <div class="callout warn" style="margin-top:10px">Cần ComfyUI API chạy trên máy có GPU. Vivobook Intel Graphics dùng để viết truyện, điều phối, ghép ảnh và xuất video; không gánh model diffusion lớn.</div>
       </div>
     </div>
     <div id="projectOverview" class="hidden"></div>
@@ -247,6 +247,7 @@ function renderProjectOverview(){
     '<div class="panel"><div class="section-head"><div><div class="eyebrow">Series đã tạo</div><h2>'+escapeHtml(p.title)+'</h2><p class="muted">'+escapeHtml(p.tagline)+'</p></div><span class="pill ok">'+mode+'</span></div>'+
     '<p>'+escapeHtml(p.premise)+'</p><div class="grid3" style="margin-top:14px"><div class="metric"><div class="num">'+p.episodes.length+'</div><div class="cap">Tập phim</div></div><div class="metric"><div class="num">'+(p.characters||[]).length+'</div><div class="cap">Nhân vật</div></div><div class="metric"><div class="num">'+(p.locations||[]).length+'</div><div class="cap">Bối cảnh</div></div></div>'+
     '<div class="actions"><button class="secondary" onclick="setPage(\'bible\')">Xem thế giới phim</button><button onclick="setPage(\'episodes\')">Đi tới các tập →</button></div>'+
+    '<div class="divider"></div><h3>Các tập trong series</h3><div class="grid3">'+(p.episodes||[]).map((ep,i)=>{const video=(p.videos||[]).find(v=>Number(v.episode)===i+1);return '<div class="metric"><div class="ep-no">TẬP '+String(i+1).padStart(2,"0")+'</div><b>'+escapeHtml(ep.title)+'</b><p class="small muted">'+escapeHtml(ep.logline)+'</p>'+(video?'<a href="'+video.url+'" download="episode-'+(i+1)+'.mp4">Tải MP4</a>':'<span class="small muted">Chưa render</span>')+'</div>';}).join("")+'</div>'+
     '<p class="small muted" style="margin-top:10px">'+escapeHtml(p.generation_note||"")+'</p></div>';
 }
 function renderBible(){
@@ -429,7 +430,7 @@ async function loadLibrary(){
   try{
     const data=await api("/api/projects");
     $("libraryList").innerHTML=(data.projects||[]).length?(data.projects||[]).map(p=>
-      '<div class="library-row"><div><b>'+escapeHtml(p.title)+'</b><div class="small muted">'+escapeHtml(p.tagline)+' · '+p.episode_count+' tập · '+escapeHtml(p.updated_at)+'</div></div><button class="secondary" data-load="'+escapeHtml(p.id)+'">Mở</button></div>'
+      '<div class="library-row"><div><b>'+escapeHtml(p.title)+'</b><div class="small muted">'+escapeHtml(p.tagline)+' · '+p.episode_count+' tập · '+(p.video_count||0)+' video · '+escapeHtml(p.updated_at)+'</div></div><button class="secondary" data-load="'+escapeHtml(p.id)+'">Mở series</button></div>'
     ).join(""):'Chưa có series nào được lưu.';
     document.querySelectorAll("[data-load]").forEach(b=>b.addEventListener("click",()=>loadProject(b.dataset.load)));
   }catch(e){$("libraryList").textContent=e.message;}
