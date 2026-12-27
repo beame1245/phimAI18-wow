@@ -1,93 +1,88 @@
-# Viettoon Studio — AI Animated Series Studio
+# Viettoon Studio — AI Image-Based Animated Series
 
-A local-first Vietnamese-first studio for turning a single idea into an episodic vertical animated series.
+A Vietnamese-first, local-first studio that turns a short idea into an episodic vertical animated series.
 
-> Current release: **0.1.0 prototype**. It builds a story bible and episode plans with Ollama (local) or Gemini (optional), synthesizes Vietnamese narration, creates timed subtitles, and can render stylized low-poly 3D scenes through Blender before assembling a 9:16 MP4 with FFmpeg.
+> **Current prototype: 0.2 image-animation direction.** The project now uses real image assets as the visuals: transparent character PNGs, location backgrounds and scene-specific background plates. It composites those layers, interpolates camera/sprite motion and encodes a vertical MP4. It no longer renders primitive 3D characters as the main path.
 
-## What it does
+## The pipeline
 
-1. **Story Engine** — expands a short idea into a premise, season arc, supporting cast, conflicts and episode hooks.
-2. **Character Studio** — creates named characters with appearance, personality, motivation, voice role and continuity notes.
-3. **World Builder** — defines locations, visual rules, recurring props, lighting and the series' visual bible.
-4. **Continuity Manager** — stores character and world facts in the project so later episodes can reuse them.
-5. **Episode Director** — outlines 45–70 second episodes with a hook, rising action, payoff and an ending cliffhanger.
-6. **Storyboard Director** — turns each episode into shots with duration, camera angle, action, dialogue, narration and props.
-7. **3D Scene Generator** — uses Blender's Python API to make stylized low-poly sets and simple animated characters/props.
-8. **Vietnamese Voice Studio** — uses Edge TTS voices vi-VN-NamMinhNeural and vi-VN-HoaiMyNeural.
-9. **Subtitle Engine** — asks Edge TTS for timed subtitles; creates a basic SRT fallback if TTS is unavailable.
-10. **Sound Studio** — can layer generated narration with a simple procedural ambience/effect bed; user-supplied music can be added in a future pass.
-11. **Video Editor** — joins shot renders, voice audio and subtitles into portrait 9:16 MP4 with FFmpeg.
-12. **Series Library** — stores a project, all episodes, scripts, voice files, subtitles and renders under data.
-13. **TikTok Export** — exports 720x1280 H.264 MP4 suitable for vertical short-video platforms.
+1. **Story Engine** — turns one seed idea into a season arc, supporting cast, conflicts, mysteries and cliffhangers.
+2. **Character Studio** — creates stable character descriptions and image-generation prompts.
+3. **World Builder** — creates locations, art direction, palettes and background prompts.
+4. **Continuity Manager** — stores character/location/shot assets in the project library.
+5. **Episode Director** — plans episodes around 45–90 seconds with a hook, escalation, payoff and cliffhanger.
+6. **Storyboard Director** — writes shot-by-shot actions, camera language, narration and dialogue.
+7. **AI Image Studio** — supplies copyable prompts for character cut-outs, environment plates and per-shot backgrounds. Generate images with an image model of your choice, then upload them to the series.
+8. **2.5D Image Animation Engine** — layers image sprites over backgrounds; animates camera zoom/pan, character drift, bob and rotation; creates many frames from interpolated motion.
+9. **Vietnamese Voice Studio** — Edge TTS voices vi-VN-NamMinhNeural and vi-VN-HoaiMyNeural.
+10. **Subtitle Engine** — uses Edge TTS timed subtitle output, with an estimated SRT fallback.
+11. **Sound Studio** — generates simple procedural ambience and transition sounds; supports voice mixing.
+12. **Video Editor & TikTok Export** — FFmpeg produces portrait 9:16 H.264 MP4 with subtitles and mixed audio.
+13. **Series Library** — stores series bibles, episodes, prompts, uploaded images, audio, subtitles and videos locally.
 
-## What is free — and what is not
+## How the image workflow works
 
-- The application code, Blender, FFmpeg and Ollama are free/open-source.
-- Local story generation is free when using a local Ollama model. The default model is qwen3.5:4b; change it in Settings if that model is not installed.
-- Edge TTS has no API key field, but it is an online service and availability/terms can change. It is not an offline voice model.
-- Gemini is optional. A Google AI Studio API key may have free-tier quotas depending on current account/project eligibility. The app never requires it.
-- Blender rendering is local and can be CPU-heavy. Intel integrated graphics are not a dedicated AI video-generation GPU. This project renders a **stylized low-poly 3D animation**, not photorealistic AI video.
-- AI video/image services and cloud GPU rendering are intentionally not required for the first local workflow.
+- Generate one **full-body character image** with a transparent background (PNG). Keep the same reference image and visual description when creating later poses.
+- Generate a **location background plate** in vertical 9:16, without people or characters.
+- Optionally generate a **separate background plate for each shot** using its shot prompt for closer visual storytelling.
+- Upload images in **World & Characters** and **Episode Director**.
+- Render. The app composes the character PNGs over backgrounds and creates video frames using smooth interpolation and camera movement.
+
+A 60-second episode at 10 fps preview is 600 frames; final mode is 15 fps (900 frames). The application does not ask an image model to generate millions of separate frames. It animates a smaller set of images efficiently.
+
+## Important: what is automatic and what is not
+
+- Story, cast, episode outlines and shot prompts can be generated by Ollama locally.
+- The application currently **does not call an image-generation model automatically**. It generates the detailed prompts and accepts generated image files. This avoids pretending that local Intel integrated graphics can run large diffusion models quickly or that cloud image APIs are always free.
+- If you use ComfyUI on another GPU computer or a hosted machine, it can be used to create the images. The current prototype does not yet submit jobs to the ComfyUI API automatically.
+- Character images are currently whole transparent sprites. The current animation engine moves the sprite as a layer; independent mouth/arm/leg rigging and lip-sync are future work.
+- Image backgrounds need to be uploaded for every new location or scene. If a shot background is not supplied, the location background is reused.
+- This is a stylized image-based/2.5D animation workflow, not a photorealistic diffusion text-to-video generator.
+
+## Free components and optional services
+
+- The app code, Python, Pillow, FFmpeg and Ollama are free/open-source.
+- Ollama runs the story model locally. Install a small model supported by your computer; the default configured model is qwen3.5:4b.
+- Edge TTS requires an internet connection. It has no API key field in this app, but it is an online service, not an offline model.
+- rembg is optional for removing backgrounds from character images on CPU. Install it only if you need the in-app Tách nền button.
+- ComfyUI and its custom nodes are optional image-production tools. The base app does not require ComfyUI or a dedicated GPU.
+- Any hosted image/video generation service may have limits or charges. No paid service is required for the local compositing, story, subtitle and export pipeline.
 
 ## Windows quick start
 
-For the full step-by-step guide, see [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md). The known limits and next development stages are in [docs/ROADMAP.md](docs/ROADMAP.md).
+See docs/SETUP-WINDOWS.md for the detailed installation and image workflow. Development stages are in docs/ROADMAP.md.
 
-1. Install **Python 3.11+**.
-2. Install **Blender** and **FFmpeg** and ensure both commands are available in PATH. If Blender is not in PATH, set its full path in Settings.
-3. Install **Ollama** and pull a small model, for example: ollama pull qwen3.5:4b
-4. Download this repository or run: git clone https://github.com/beame1245/phimAI18-wow.git
-5. Double-click start_windows.bat.
-6. Open http://127.0.0.1:8765 if the browser does not open automatically.
+1. Install Python 3.11+, Ollama and FFmpeg.
+2. Install Ollama model: ollama pull qwen3.5:4b (or choose another installed model in Settings).
+3. Download this repository and double-click start_windows.bat.
+4. Open http://127.0.0.1:8765.
+5. Enter an idea and generate a series.
+6. Open World & Characters, copy prompts, generate character/background images with an image tool, and upload them.
+7. Open Episode Director, create voice/subtitles, upload per-shot backgrounds if wanted, and render Preview before Final.
 
-The app creates config.json on first launch. It is ignored by Git because it may contain an API key. Keep the server bound to localhost; do not expose it to the public internet.
+The app writes generated data under data/projects/. config.json and generated media are ignored by Git. The local server binds to 127.0.0.1; do not expose it to the public internet.
 
-## First project
+## Upstream open-source tools explored
 
-- Enter a seed idea such as “một củ hành thối biết nói bị đuổi khỏi khu chợ và phát hiện bí mật dưới lòng đất”.
-- Select the number of episodes, target length and art direction.
-- Choose **Generate Series**. The Story Engine creates the story bible, cast, locations, episode summaries and shot lists.
-- Open an episode, review/edit its narration and shots, then save.
-- Choose **Generate Vietnamese Voice** to create MP3 narration and SRT subtitles.
-- Choose **Render 3D Episode** after Blender and FFmpeg are detected.
-- Find the result in data/projects/<project-id>/episodes/ep-XX/.
+- ComfyUI — https://github.com/comfyanonymous/ComfyUI — node-based image-generation workflows; an optional image-production workstation.
+- ComfyUI LayerDiffuse — https://github.com/huchenlei/ComfyUI-layerdiffuse — can generate foregrounds with alpha/transparent backgrounds in supported workflows.
+- ComfyUI IPAdapter Plus — https://github.com/cubiq/ComfyUI_IPAdapter_plus — reference-image conditioning for subject/style consistency; upstream README notes maintenance-only status.
+- rembg — https://github.com/danielgatis/rembg — optional background removal from a character image.
+- OpenToonz — https://github.com/opentoonz/opentoonz — optional 2D animation application for manual frame/scene finishing.
 
-## Rendering profiles
-
-- **Preview**: low resolution and low frame rate; use first to check timing and composition.
-- **Final**: 720x1280 portrait render at a moderate frame rate. CPU rendering may take a long time on an integrated-graphics laptop.
-
-Start with Preview. A one-minute episode may take much longer than one minute to render.
-
-## AI settings
-
-- **Ollama**: default local option. Start Ollama before generating a series. Default endpoint: http://127.0.0.1:11434; default model: qwen3.5:4b.
-- **Gemini**: optional text-generation provider. Add an API key in Settings and verify your current free-tier eligibility and quotas in Google AI Studio. Do not put API keys into source files or GitHub.
-- **Template mode**: fallback story scaffolding if no model is available. It is not a substitute for an LLM and is labelled as a draft.
+These external projects are separate and retain their own licenses, model licenses and installation requirements.
 
 ## Troubleshooting
 
-- **Ollama unavailable**: run ollama serve and check ollama list.
-- **Model not found**: run ollama pull qwen3.5:4b, or select a model already installed.
-- **Vietnamese voice fails**: check the internet connection; Edge TTS is an online dependency.
-- **Blender not detected**: set the Blender executable path in Settings (for example, the full path to blender.exe).
-- **FFmpeg not detected**: install FFmpeg and add its bin folder to PATH.
-- **Render is slow**: use Preview first; lower the shot duration/resolution; CPU rendering can be slow.
-- **No dedicated GPU**: story writing, TTS, subtitles and project management still work. 3D rendering uses Blender CPU mode; do not expect fast generative-video inference.
-
-## Project layout
-
-- server.py — local web server and pipeline API.
-- web/index.html — studio interface.
-- blender/render_episode.py — procedural low-poly scene generator.
-- audio_engine.py — Vietnamese TTS and basic procedural sound helpers.
-- start_windows.bat — Windows launcher.
-- data/ — generated projects and media (not committed).
-
-## Safety and rights
-
-Create original characters and stories. Review AI-generated scripts, voice audio and rendered scenes before exporting. The first release is a local prototype, not a finished generative-video platform. Do not upload private material or another person's voice/photo without permission. Review each episode before publishing. The app does not auto-publish to social accounts.
+- Ollama offline: start Ollama and check ollama list.
+- Image engine missing: run python -m pip install -r requirements.txt from the project environment.
+- Render says no character image: upload a transparent PNG for each character used in the episode.
+- Character has a solid rectangle behind it: use transparent PNG or install optional rembg with pip install rembg[cpu], then use Tách nền.
+- Render says no background: upload a location image or a specific shot background.
+- FFmpeg missing: add the folder containing ffmpeg.exe to PATH, or set its path in Settings.
+- Rendering is slow: start with Preview. Final mode generates 900 frames per minute at 15 fps on a CPU-friendly Pillow pipeline; export time depends on image sizes and CPU.
+- Vietnamese voice unavailable: check the internet connection and try again later.
 
 ## License
 
-MIT. Third-party tools and voice services retain their own licenses and terms.
+MIT for this project's own code. Third-party software, models and voice services retain their own licenses and terms.
