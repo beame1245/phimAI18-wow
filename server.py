@@ -963,6 +963,7 @@ def full_production_worker(job_id: str, payload: dict):
         project = load_project(project_id)
         project["production_status"] = "complete"
         project["production_warnings"] = warnings
+        project["videos"] = videos
         save_project(project)
         update(
             status="done", progress=100,
@@ -1025,7 +1026,8 @@ class Handler(BaseHTTPRequestHandler):
                     entries.append({
                         "id": p.get("id"), "title": p.get("title"),
                         "tagline": p.get("tagline"), "updated_at": p.get("updated_at"),
-                        "episode_count": len(p.get("episodes", []))
+                        "episode_count": len(p.get("episodes", [])),
+                        "video_count": len(p.get("videos", []))
                     })
                 except Exception:
                     continue
