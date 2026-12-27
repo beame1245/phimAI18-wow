@@ -631,65 +631,126 @@ def comfyui_generate_image(prompt: str, config: dict, seed: int, reference_path:
     raise TimeoutError("ComfyUI chưa tạo xong ảnh sau 15 phút.")
 
 
-def generate_project_images(job_id: str, project_id: str, include_shots: bool = False):
+def create_project_images(
+    project_id: str,
+    include_shots: bool = True,
+    include_poses: bool = True,
+    progress_callback=None
+) -> dict:
+    """Generate the complete visual asset pack using a configured ComfyUI server."""
+    project = load_project(project_id)
+    prompts = get_image_prompts(project_id)
+    config = load_config()
+    if not comfyui_status(config)["available"]:
+        raise RuntimeError("Không kết nối được ComfyUI. Hãy cấu hình ComfyUI API server trước khi sản xuất phim.")
+    try:
+        from rembg import remove
+    except Exception:
+        raise RuntimeError("Thiếu rembg để tách nền nhân vật. Cài dependencies của Viettoon Studio rồi chạy lại.")
+    from image_animation import character_pose_prompt
+
+    assets = []
+    for character in prompts["characters"]:
+        assets.append(("character", character["id"], character["prompt"], None))
+    for location in prompts["locations"]:
+        assets.append(("location", location["name"], location["prompt"], None))
+    if include_shots:
+        for episode in prompts["shots"]:
+            for shot in episode.get("shots", []):
+                assets.append(("shot", shot["id"], shot["prompt"], None))
+
+    pose_tasks = []
+    if include_poses:
+        for ep_index, episode in enumerate(project.get("episodes", []), 1):
+            for scene_index, scene in enumerate(episode.get("scenes", []), 1):
+                refs = scene.get("characters") or []
+                chosen = []
+                for ref in refs:
+                    match = next((c for c in project.get("characters", []) if c.get("id") == ref or c.get("name") == ref), None)
+                    if match and match not in chosen:
+                        chosen.append(match)
+                if not chosen:
+                    chosen = project.get("characters", [])[:1]
+                for character in chosen[:2]:
+                    pose_id = "ep" + str(ep_index).zfill(2) + "_scene" + str(scene_index).zfill(2) + "_" + str(character.get("id"))
+                    pose_prompt = character_pose_prompt(character, scene, project.get("visual_bible", {}))
+                    pose_tasks.append(("pose", pose_id, pose_prompt, {
+                        "character_id": character.get("id"),
+                        "scene": scene,
+                    }))
+    tasks = assets + pose_tasks
+    if not tasks:
+        raise RuntimeError("Series chưa có nhân vật, bối cảnh hoặc cảnh quay.")
+    total = len(tasks)
+    base_folder = PROJECTS / project_id
+    temp_folder = base_folder / "tmp"
+    temp_folder.mkdir(parents=True, exist_ok=True)
+
+    for index, (asset_type, asset_id, prompt, metadata) in enumerate(tasks, 1):
+        if progress_callback:
+            progress_callback(
+                progress=int((index - 1) / total * 42) + 15,
+                message="Tạo hình " + str(index) + "/" + str(total) + ": " + str(asset_id)
+            )
+        reference_path = None
+        denoise = 1.0
+        if asset_type == "pose":
+            character_id = metadata["character_id"]
+            relative = load_project(project_id).get("assets", {}).get("characters", {}).get(character_id)
+            if not relative:
+                raise RuntimeError("Chưa tạo ảnh gốc cho nhân vật " + character_id)
+            source_path = (base_folder / relative).resolve()
+            if not source_path.is_relative_to(base_folder.resolve()) or not source_path.is_file():
+                raise RuntimeError("Không tìm thấy ảnh tham chiếu nhân vật " + character_id)
+            # ComfyUI img2img uses RGB pixels; composite transparent cut-outs over neutral grey.
+            reference_path = temp_folder / ("reference_" + re.sub(r"[^A-Za-z0-9_-]", "_", character_id) + ".jpg")
+            comfyui_make_reference_opaque(source_path, reference_path)
+            denoise = 0.56
+
+        image_bytes = comfyui_generate_image(
+            prompt, config, seed=260000 + index,
+            reference_path=reference_path, denoise=denoise
+        )
+        data_url = "data:image/png;base64," + base64.b64encode(image_bytes).decode("ascii")
+        store_image_asset({
+            "project_id": project_id,
+            "asset_type": asset_type,
+            "asset_id": asset_id,
+            "data_url": data_url
+        })
+
+        if asset_type in {"character", "pose"}:
+            remove_asset_background(project_id, asset_type, asset_id)
+
+    try:
+        import shutil as _shutil
+        _shutil.rmtree(temp_folder, ignore_errors=True)
+    except Exception:
+        pass
+
+    result_project = load_project(project_id)
+    return {
+        "project": result_project,
+        "assets_created": len(tasks),
+        "characters": len(result_project.get("assets", {}).get("characters", {})),
+        "locations": len(result_project.get("assets", {}).get("locations", {})),
+        "shot_backgrounds": len(result_project.get("assets", {}).get("shots", {})),
+        "character_poses": len(result_project.get("assets", {}).get("poses", {})),
+    }
+
+
+def generate_project_images(job_id: str, project_id: str, include_shots: bool = True, include_poses: bool = True):
     def update(**kwargs):
         with JOBS_LOCK:
             JOBS[job_id].update(kwargs)
     try:
-        project = load_project(project_id)
-        prompts = get_image_prompts(project_id)
-        config = load_config()
-        if not comfyui_status(config)["available"]:
-            raise RuntimeError("Không kết nối được ComfyUI. Hãy chạy ComfyUI ở chế độ API hoặc nhập URL máy chủ trong Settings.")
-        assets = []
-        for character in prompts["characters"]:
-            assets.append(("character", character["id"], character["prompt"]))
-        for location in prompts["locations"]:
-            assets.append(("location", location["name"], location["prompt"]))
-        if include_shots:
-            for episode in prompts["shots"]:
-                for shot in episode.get("shots", []):
-                    assets.append(("shot", shot["id"], shot["prompt"]))
-        if not assets:
-            raise RuntimeError("Series chưa có nhân vật hoặc bối cảnh để tạo ảnh.")
-        for index, (asset_type, asset_id, prompt) in enumerate(assets, 1):
-            update(
-                status="running",
-                progress=int((index - 1) / len(assets) * 85) + 5,
-                message="ComfyUI đang tạo ảnh " + str(index) + "/" + str(len(assets)) + ": " + str(asset_id)
-            )
-            image_bytes = comfyui_generate_image(prompt, config, seed=260000 + index)
-            data_url = "data:image/png;base64," + base64.b64encode(image_bytes).decode("ascii")
-            store_image_asset({
-                "project_id": project_id,
-                "asset_type": asset_type,
-                "asset_id": asset_id,
-                "data_url": data_url
-            })
-            if asset_type == "character":
-                try:
-                    remove_character_background(project_id, asset_id)
-                except Exception:
-                    pass
-        project = load_project(project_id)
-        missing_alpha = []
-        try:
-            from PIL import Image
-            for character in project.get("characters", []):
-                relative = project.get("assets", {}).get("characters", {}).get(character.get("id"))
-                if relative:
-                    with Image.open(PROJECTS / project_id / relative) as im:
-                        if im.mode != "RGBA":
-                            missing_alpha.append(character.get("name", "Nhân vật"))
-        except Exception:
-            pass
-        message = "Đã tạo và nhập ảnh nhân vật/bối cảnh."
-        if missing_alpha:
-            message += " Ảnh nhân vật chưa tách nền: " + ", ".join(missing_alpha) + ". Cài rembg[cpu] để tách nền."
-        update(status="done", progress=100, message=message, assets_created=len(assets))
+        result = create_project_images(
+            project_id, include_shots=include_shots, include_poses=include_poses,
+            progress_callback=update
+        )
+        update(status="done", progress=60, message="Đã tạo xong ảnh nhân vật, pose và bối cảnh.", **result)
     except Exception as exc:
         update(status="error", progress=100, message=str(exc))
-
 
 def store_image_asset(payload: dict) -> dict:
     project_id = str(payload.get("project_id", ""))
