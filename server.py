@@ -504,16 +504,24 @@ def store_image_asset(payload: dict) -> dict:
     asset_type = str(payload.get("asset_type", ""))
     asset_id = str(payload.get("asset_id", "")).strip()
     data_url = str(payload.get("data_url", ""))
-    if asset_type not in {"character", "location"}:
-        raise ValueError("Loại ảnh chỉ được là character hoặc location.")
+    if asset_type not in {"character", "location", "shot"}:
+        raise ValueError("Loại ảnh không hợp lệ.")
     if not asset_id or len(asset_id) > 100:
         raise ValueError("Thiếu mã nhân vật hoặc tên bối cảnh.")
     if asset_type == "character":
         if not any(c.get("id") == asset_id for c in project.get("characters", [])):
             raise ValueError("Không tìm thấy nhân vật trong series.")
-    else:
+    elif asset_type == "location":
         if not any(str(loc.get("name", "")) == asset_id for loc in project.get("locations", [])):
             raise ValueError("Không tìm thấy bối cảnh trong series.")
+    else:
+        shot_match = re.fullmatch(r"ep(\d{2})_scene(\d{2})", asset_id)
+        if not shot_match:
+            raise ValueError("Mã cảnh phải có dạng ep01_scene01.")
+        ep_index, shot_index = int(shot_match.group(1)) - 1, int(shot_match.group(2)) - 1
+        episodes = project.get("episodes", [])
+        if ep_index < 0 or ep_index >= len(episodes) or shot_index < 0 or shot_index >= len(episodes[ep_index].get("scenes", [])):
+            raise ValueError("Không tìm thấy cảnh trong storyboard.")
     match = re.fullmatch(r"data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)", data_url)
     if not match:
         raise ValueError("Ảnh phải là PNG, JPG hoặc WEBP.")
@@ -532,14 +540,15 @@ def store_image_asset(payload: dict) -> dict:
     except Exception:
         raise ValueError("Không đọc được ảnh. Hãy thử xuất lại thành PNG hoặc JPG.")
     safe_name = re.sub(r"[^a-zA-Z0-9_-]", "-", asset_id).strip("-_")[:55] or "asset"
-    folder = "characters" if asset_type == "character" else "locations"
+    folder = "characters" if asset_type == "character" else "locations" if asset_type == "location" else "shots"
     relative = Path("assets") / folder / (safe_name + "." + extension)
     target = (PROJECTS / project_id / relative).resolve()
     if not target.is_relative_to((PROJECTS / project_id).resolve()):
         raise ValueError("Đường dẫn ảnh không hợp lệ.")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(binary)
-    asset_map = project.setdefault("assets", {}).setdefault("characters" if asset_type == "character" else "locations", {})
+    map_name = "characters" if asset_type == "character" else "locations" if asset_type == "location" else "shots"
+    asset_map = project.setdefault("assets", {}).setdefault(map_name, {})
     asset_map[asset_id] = relative.as_posix()
     save_project(project)
     return {"project": project, "asset_path": relative.as_posix()}
@@ -589,11 +598,12 @@ def get_image_prompts(project_id: str) -> dict:
         "shots": [
             {"episode": ep.get("number"), "episode_title": ep.get("title"),
              "shots": [
-                 {"number": i + 1, "location": shot.get("location"),
-                  "prompt": shot_art_prompt(shot, project)}
+                 {"number": i + 1, "id": "ep" + str(ei + 1).zfill(2) + "_scene" + str(i + 1).zfill(2),
+                  "location": shot.get("location"), "prompt": shot_art_prompt(shot, project),
+                  "uploaded": ("ep" + str(ei + 1).zfill(2) + "_scene" + str(i + 1).zfill(2)) in project.get("assets", {}).get("shots", {})}
                  for i, shot in enumerate(ep.get("scenes", []))
              ]}
-            for ep in project.get("episodes", [])
+            for ei, ep in enumerate(project.get("episodes", []))
         ]
     }
 
@@ -618,7 +628,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
-        if length > 5_000_000:
+        if length > 26_000_000:
             raise ValueError("Dữ liệu gửi lên quá lớn.")
         raw = self.rfile.read(length) if length else b"{}"
         return json.loads(raw.decode("utf-8"))
