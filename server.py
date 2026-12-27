@@ -781,8 +781,10 @@ class Handler(BaseHTTPRequestHandler):
                 "ai_provider": cfg["ai_provider"], "ollama_url": cfg["ollama_url"],
                 "ollama_model": cfg["ollama_model"], "gemini_model": cfg["gemini_model"],
                 "has_gemini_key": bool(cfg["gemini_api_key"]), "voice": cfg["voice"],
-                "blender_path": cfg["blender_path"], "ffmpeg_path": cfg["ffmpeg_path"],
-                "render_profile": cfg["render_profile"]
+                "ffmpeg_path": cfg["ffmpeg_path"],
+                "render_profile": cfg["render_profile"],
+                "comfyui_url": cfg["comfyui_url"],
+                "comfyui_checkpoint": cfg["comfyui_checkpoint"]
             }})
         if path == "/api/projects":
             ensure_dirs()
