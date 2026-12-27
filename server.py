@@ -60,7 +60,10 @@ def save_config(data: dict) -> dict:
     config = load_config()
     for key in DEFAULT_CONFIG:
         if key in data:
-            config[key] = str(data[key])[:500]
+            incoming = str(data[key])[:500]
+            if key == "gemini_api_key" and not incoming.strip():
+                continue
+            config[key] = incoming
     config["ai_provider"] = config["ai_provider"] if config["ai_provider"] in {"ollama", "gemini", "template"} else "ollama"
     config["voice"] = config["voice"] if config["voice"] in {"vi-VN-NamMinhNeural", "vi-VN-HoaiMyNeural"} else DEFAULT_CONFIG["voice"]
     config["render_profile"] = config["render_profile"] if config["render_profile"] in {"preview", "final"} else "preview"
@@ -298,6 +301,8 @@ def normalize_project(data: dict, idea: str, style: str, duration: int, episode_
     data.setdefault("premise", "")
     data.setdefault("season_arc", "")
     data.setdefault("visual_bible", {})
+    if not isinstance(data["visual_bible"], dict):
+        data["visual_bible"] = {}
     data.setdefault("locations", [])
     data.setdefault("characters", [])
     data.setdefault("continuity_rules", [])
@@ -315,7 +320,7 @@ def normalize_project(data: dict, idea: str, style: str, duration: int, episode_
         ep.setdefault("logline", "")
         ep.setdefault("summary", "")
         ep.setdefault("cliffhanger", "Một bí mật mới xuất hiện.")
-        ep.setdefault("narration", "")
+        ep["narration"] = str(ep.get("narration") or "")
         if not isinstance(ep.get("scenes"), list) or not ep["scenes"]:
             ep["scenes"] = fallback_project(idea, 1, style, duration)["episodes"][0]["scenes"]
         for scene in ep["scenes"]:
@@ -476,6 +481,9 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
         create_ambience(ambience, duration=max(10, sum(int(s.get("duration_seconds", 8)) for s in episode.get("scenes", []))), mood=mood)
         voice_file = outdir / "voice.mp3"
         subtitle_file = outdir / "voice.srt"
+        if not subtitle_file.exists():
+            from audio_engine import build_srt
+            subtitle_file.write_text(build_srt(episode_narration(episode)), encoding="utf-8")
         final_video = outdir / "episode_final.mp4"
         subtitle_filter = ""
         if subtitle_file.exists():
@@ -485,7 +493,7 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
         if voice_file.exists():
             mux_cmd = [
                 ffmpeg, "-y", "-i", str(silent_video), "-i", str(voice_file), "-i", str(ambience),
-                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.16[b];[v][b]amix=inputs=2:duration=first:dropout_transition=2[a]",
+                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.16[b];[v][b]amix=inputs=2:duration=longest:dropout_transition=2[a]",
                 "-vf", vf, "-map", "0:v:0", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "25", "-c:a", "aac", "-b:a", "160k", "-shortest", str(final_video)
             ]
