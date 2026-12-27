@@ -39,7 +39,7 @@
 - The app must not automatically publish to social accounts.
 
 ## Known limits of the current prototype
-- ComfyUI can create character and location images when a reachable API server is configured; shot-specific images can still be prompted and uploaded manually.
+- ComfyUI can create character/location images and, optionally, one background plate for each storyboard shot when a reachable API server is configured.
 - A whole character is currently animated as one transparent PNG sprite, not as separate limbs and face parts.
 - Basic sprite bob, drift, small rotation and camera pan/zoom are procedural.
 - Location and per-shot background images must be supplied for a visually rich series.
