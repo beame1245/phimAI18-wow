@@ -120,6 +120,7 @@ def render_episode_images(
     characters = assets.get("characters", {})
     locations = assets.get("locations", {})
     shot_assets = assets.get("shots", {})
+    pose_assets = assets.get("poses", {})
     if not locations and not shot_assets:
         raise RuntimeError("Chưa có ảnh bối cảnh. Vào Thế giới & nhân vật để tải ảnh nền cho từng địa điểm.")
     if not characters:
@@ -157,6 +158,11 @@ def render_episode_images(
         path = (root / rel).resolve()
         if path.is_relative_to(root) and path.is_file():
             shot_images[key] = Image.open(path).convert("RGB")
+    pose_images: dict[str, Image.Image] = {}
+    for key, rel in pose_assets.items():
+        path = (root / rel).resolve()
+        if path.is_relative_to(root) and path.is_file():
+            pose_images[key] = _load_rgba(path)
     if not location_images and not shot_images:
         raise RuntimeError("Không đọc được ảnh bối cảnh. Tải lại PNG/JPG hợp lệ.")
     if not character_images:
@@ -196,15 +202,17 @@ def render_episode_images(
                                 matched = c.get("id")
                                 break
                 if matched:
-                    selected_actors.append({"asset_id": matched, "x": 0.5 if len(selected_actors) == 0 else (0.28 if len(selected_actors) == 1 else 0.72), "y": 0.93, "scale": 0.58 if len(shot.get("characters", [])) <= 1 else 0.43})
+                    pose_key = shot_key + "_" + matched
+                    selected_actors.append({"asset_id": matched, "pose_asset_id": pose_key, "x": 0.5 if len(selected_actors) == 0 else (0.28 if len(selected_actors) == 1 else 0.72), "y": 0.93, "scale": 0.58 if len(shot.get("characters", [])) <= 1 else 0.43})
             if not selected_actors:
                 first_id = next(iter(character_images.keys()))
-                selected_actors = [{"asset_id": first_id, "x": 0.5, "y": 0.93, "scale": 0.55}]
+                first_pose = shot_key + "_" + first_id
+                selected_actors = [{"asset_id": first_id, "pose_asset_id": first_pose, "x": 0.5, "y": 0.93, "scale": 0.55}]
             for frame_index in range(count):
                 progress = frame_index / max(1, count - 1)
                 canvas = _prepare_background(background, (width, height), progress, shot)
                 for actor in selected_actors:
-                    sprite = character_images[actor["asset_id"]]
+                    sprite = pose_images.get(actor.get("pose_asset_id")) or character_images[actor["asset_id"]]
                     _paste_sprite(canvas, sprite, progress, actor)
                 # Soft fade on every cut keeps edits from feeling abrupt.
                 fade_frames = max(1, int(fps * 0.25))
