@@ -259,13 +259,32 @@ function renderEpisodes(){
   $("episodeWorkspace").innerHTML=
     '<div class="grid2"><div class="panel"><div class="section-head"><div><div class="eyebrow">Episode Director</div><h2>'+escapeHtml(p.title)+'</h2><p class="muted small">Chọn tập để chỉnh sửa và dựng phim.</p></div><span class="pill">'+eps.length+' EPISODES</span></div><div class="episode-list">'+list+'</div></div>'+
     '<div><div class="panel"><div class="eyebrow">Selected episode</div><h2>Tập '+(state.selected+1)+': '+escapeHtml(ep.title)+'</h2><p class="muted">'+escapeHtml(ep.summary)+'</p><div class="callout warn" style="margin-top:12px"><b>Cuối tập — móc câu:</b><br>'+escapeHtml(ep.cliffhanger)+'</div><div class="divider"></div><label for="episodeNarration">Lời dẫn / kịch bản đọc</label><textarea id="episodeNarration" rows="8">'+escapeHtml(ep.narration||"")+'</textarea><div class="actions"><button class="secondary" id="saveEpisode">Lưu chỉnh sửa</button><button id="voiceEpisode">🎙 Tạo giọng Việt + SRT</button></div><div class="actions"><button id="renderPreview">▶ Render Preview</button><button class="secondary" id="renderFinal">Render Final</button></div><div id="jobPanel" class="hidden" style="margin-top:14px"><div class="small muted" id="jobMessage">Đang làm…</div><div class="progress" style="margin-top:7px"><span id="jobBar"></span></div><div id="videoResult" style="margin-top:12px"></div></div></div>'+
-    '<div class="panel"><div class="section-head"><div><h2>Storyboard</h2><p class="muted small">Các cảnh của tập này.</p></div><span class="pill">'+(ep.scenes||[]).length+' SHOTS</span></div>'+scenes+'</div></div></div>';
+    '<div class="panel"><div class="section-head"><div><h2>Storyboard</h2><p class="muted small">Các cảnh của tập này.</p></div><span class="pill">'+(ep.scenes||[]).length+' SHOTS</span></div>'+scenes+'</div><div class="panel"><div class="section-head"><div><h2>Ảnh nền riêng cho từng cảnh</h2><p class="muted small">Tạo ảnh nền dọc cho cảnh này để hình ảnh khớp sát với storyboard. Không đưa nhân vật vào ảnh nền; nhân vật sẽ được ghép thành lớp riêng.</p></div></div><div id="shotPromptPanel" class="muted">Đang tạo prompt cho các cảnh…</div></div></div></div>';
   document.querySelectorAll("[data-ep]").forEach(el=>el.addEventListener("click",()=>chooseEpisode(Number(el.dataset.ep))));
   $("saveEpisode").addEventListener("click",saveEpisode);
   $("voiceEpisode").addEventListener("click",createVoice);
   $("renderPreview").addEventListener("click",()=>startRender("preview"));
   $("renderFinal").addEventListener("click",()=>startRender("final"));
+  loadShotPrompts();
 }
+
+async function loadShotPrompts(){
+  const p=state.project;if(!p||!$("shotPromptPanel"))return;
+  try{
+    const res=await api("/api/prompts?id="+encodeURIComponent(p.id));
+    const epData=(res.prompts.shots||[]).find(x=>Number(x.episode)===state.selected+1);
+    const shots=epData?epData.shots:[];
+    $("shotPromptPanel").innerHTML=shots.map((item,i)=>
+      '<div class="shot"><div class="ep-top"><b>Cảnh '+item.number+' · '+escapeHtml(item.location)+'</b><span class="pill '+(item.uploaded?"ok":"")+'">'+(item.uploaded?"Đã có ảnh nền":"Chưa có ảnh")+'</span></div>'+
+      '<textarea readonly rows="5" id="shotPrompt_'+i+'">'+escapeHtml(item.prompt)+'</textarea>'+
+      '<div class="actions"><button class="secondary" data-copy="shotPrompt_'+i+'">Copy prompt cảnh</button>'+
+      '<label class="secondary" style="display:inline-flex;align-items:center;margin:0;cursor:pointer;border-radius:12px;padding:10px 14px">Tải ảnh nền cảnh<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-kind="shot" data-upload-id="'+escapeHtml(item.id)+'" style="display:none"></label></div></div>'
+    ).join("");
+    document.querySelectorAll("[data-copy^='shotPrompt_']").forEach(b=>b.addEventListener("click",async()=>{const el=$(b.dataset.copy);try{await navigator.clipboard.writeText(el.value);toast("Đã copy prompt cảnh.");}catch(e){el.select();document.execCommand("copy");toast("Đã copy prompt cảnh.");}}));
+    document.querySelectorAll("[data-upload-kind='shot']").forEach(input=>input.addEventListener("change",()=>{if(input.files&&input.files[0])uploadAsset("shot",input.dataset.uploadId,input.files[0]);}));
+  }catch(e){$("shotPromptPanel").textContent=e.message;}
+}
+
 async function saveEpisode(){
   const p=state.project;if(!p)return;
   p.episodes[state.selected].narration=$("episodeNarration").value;
