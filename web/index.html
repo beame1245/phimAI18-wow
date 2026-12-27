@@ -169,7 +169,7 @@ function renderProjectOverview(){
   $("projectOverview").innerHTML=
     '<div class="panel"><div class="section-head"><div><div class="eyebrow">Series đã tạo</div><h2>'+escapeHtml(p.title)+'</h2><p class="muted">'+escapeHtml(p.tagline)+'</p></div><span class="pill ok">'+mode+'</span></div>'+
     '<p>'+escapeHtml(p.premise)+'</p><div class="grid3" style="margin-top:14px"><div class="metric"><div class="num">'+p.episodes.length+'</div><div class="cap">Tập phim</div></div><div class="metric"><div class="num">'+(p.characters||[]).length+'</div><div class="cap">Nhân vật</div></div><div class="metric"><div class="num">'+(p.locations||[]).length+'</div><div class="cap">Bối cảnh</div></div></div>'+
-    '<div class="actions"><button class="secondary" onclick="setPage(\\'bible\\')">Xem thế giới phim</button><button onclick="setPage(\\'episodes\\')">Đi tới các tập →</button></div>'+
+    '<div class="actions"><button class="secondary" onclick="setPage(\'bible\')">Xem thế giới phim</button><button onclick="setPage(\'episodes\')">Đi tới các tập →</button></div>'+
     '<p class="small muted" style="margin-top:10px">'+escapeHtml(p.generation_note||"")+'</p></div>';
 }
 function renderBible(){
