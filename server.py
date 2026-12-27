@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -497,6 +498,106 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
     except Exception as exc:
         update(status="error", progress=100, message=str(exc))
 
+def store_image_asset(payload: dict) -> dict:
+    project_id = str(payload.get("project_id", ""))
+    project = load_project(project_id)
+    asset_type = str(payload.get("asset_type", ""))
+    asset_id = str(payload.get("asset_id", "")).strip()
+    data_url = str(payload.get("data_url", ""))
+    if asset_type not in {"character", "location"}:
+        raise ValueError("Loại ảnh chỉ được là character hoặc location.")
+    if not asset_id or len(asset_id) > 100:
+        raise ValueError("Thiếu mã nhân vật hoặc tên bối cảnh.")
+    if asset_type == "character":
+        if not any(c.get("id") == asset_id for c in project.get("characters", [])):
+            raise ValueError("Không tìm thấy nhân vật trong series.")
+    else:
+        if not any(str(loc.get("name", "")) == asset_id for loc in project.get("locations", [])):
+            raise ValueError("Không tìm thấy bối cảnh trong series.")
+    match = re.fullmatch(r"data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)", data_url)
+    if not match:
+        raise ValueError("Ảnh phải là PNG, JPG hoặc WEBP.")
+    extension = "jpg" if match.group(1) in {"jpeg", "jpg"} else match.group(1)
+    try:
+        binary = base64.b64decode(match.group(2), validate=True)
+    except Exception:
+        raise ValueError("Dữ liệu ảnh bị lỗi.")
+    if len(binary) > 18 * 1024 * 1024:
+        raise ValueError("Mỗi ảnh tối đa 18 MB.")
+    from PIL import Image
+    try:
+        import io
+        image = Image.open(io.BytesIO(binary))
+        image.verify()
+    except Exception:
+        raise ValueError("Không đọc được ảnh. Hãy thử xuất lại thành PNG hoặc JPG.")
+    safe_name = re.sub(r"[^a-zA-Z0-9_-]", "-", asset_id).strip("-_")[:55] or "asset"
+    folder = "characters" if asset_type == "character" else "locations"
+    relative = Path("assets") / folder / (safe_name + "." + extension)
+    target = (PROJECTS / project_id / relative).resolve()
+    if not target.is_relative_to((PROJECTS / project_id).resolve()):
+        raise ValueError("Đường dẫn ảnh không hợp lệ.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(binary)
+    asset_map = project.setdefault("assets", {}).setdefault("characters" if asset_type == "character" else "locations", {})
+    asset_map[asset_id] = relative.as_posix()
+    save_project(project)
+    return {"project": project, "asset_path": relative.as_posix()}
+
+
+def remove_character_background(project_id: str, character_id: str) -> dict:
+    project = load_project(project_id)
+    current = project.get("assets", {}).get("characters", {}).get(character_id)
+    if not current:
+        raise ValueError("Nhân vật này chưa có ảnh. Hãy tải ảnh lên trước.")
+    try:
+        from rembg import remove
+    except Exception:
+        raise RuntimeError("Chưa cài rembg. Chạy: pip install rembg[cpu] rồi khởi động lại studio.")
+    source_path = (PROJECTS / project_id / current).resolve()
+    if not source_path.is_relative_to((PROJECTS / project_id).resolve()) or not source_path.is_file():
+        raise ValueError("Không tìm thấy file ảnh nhân vật.")
+    import io
+    from PIL import Image
+    result = remove(source_path.read_bytes())
+    image = Image.open(io.BytesIO(result)).convert("RGBA")
+    relative = Path("assets") / "characters" / (re.sub(r"[^a-zA-Z0-9_-]", "-", character_id) + ".png")
+    target = (PROJECTS / project_id / relative).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    image.save(target, "PNG")
+    project.setdefault("assets", {}).setdefault("characters", {})[character_id] = relative.as_posix()
+    save_project(project)
+    return {"project": project, "asset_path": relative.as_posix()}
+
+
+def get_image_prompts(project_id: str) -> dict:
+    project = load_project(project_id)
+    from image_animation import character_art_prompt, background_art_prompt, shot_art_prompt
+    vb = project.get("visual_bible", {})
+    return {
+        "characters": [
+            {"id": c.get("id"), "name": c.get("name"),
+             "prompt": character_art_prompt(c, vb),
+             "uploaded": c.get("id") in project.get("assets", {}).get("characters", {})}
+            for c in project.get("characters", [])
+        ],
+        "locations": [
+            {"name": loc.get("name"), "prompt": background_art_prompt(loc, vb),
+             "uploaded": loc.get("name") in project.get("assets", {}).get("locations", {})}
+            for loc in project.get("locations", [])
+        ],
+        "shots": [
+            {"episode": ep.get("number"), "episode_title": ep.get("title"),
+             "shots": [
+                 {"number": i + 1, "location": shot.get("location"),
+                  "prompt": shot_art_prompt(shot, project)}
+                 for i, shot in enumerate(ep.get("scenes", []))
+             ]}
+            for ep in project.get("episodes", [])
+        ]
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ViettoonStudio/0.1"
 
@@ -557,6 +658,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"project": load_project(project_id)})
             except Exception as exc:
                 return self.send_json({"error": str(exc)}, 404)
+        if path == "/api/prompts":
+            project_id = urllib.parse.parse_qs(parsed.query).get("id", [""])[0]
+            try:
+                return self.send_json({"prompts": get_image_prompts(project_id)})
+            except Exception as exc:
+                return self.send_json({"error": str(exc)}, 400)
         if path.startswith("/api/job/"):
             job_id = path.rsplit("/", 1)[-1]
             with JOBS_LOCK:
@@ -577,7 +684,8 @@ class Handler(BaseHTTPRequestHandler):
         path = (PROJECTS / requested).resolve()
         if not path.is_relative_to(PROJECTS.resolve()) or not path.is_file():
             return self.send_json({"error": "Không tìm thấy tệp."}, 404)
-        mime = "video/mp4" if path.suffix.lower() == ".mp4" else "audio/mpeg" if path.suffix.lower() == ".mp3" else "text/plain"
+        mime_map = {".mp4": "video/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".srt": "text/plain; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+        mime = mime_map.get(path.suffix.lower(), "application/octet-stream")
         return self.send_bytes(path.read_bytes(), mime)
 
     def do_POST(self):
@@ -596,6 +704,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/generate":
                 project = generate_series(payload)
                 return self.send_json({"ok": True, "project": project})
+            if path == "/api/assets/upload":
+                result = store_image_asset(payload)
+                return self.send_json({"ok": True, **result})
+            if path == "/api/assets/remove-background":
+                result = remove_character_background(str(payload.get("project_id", "")), str(payload.get("character_id", "")))
+                return self.send_json({"ok": True, **result})
             if path == "/api/save":
                 project = payload.get("project")
                 if not isinstance(project, dict) or not project.get("id"):
