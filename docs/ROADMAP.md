@@ -10,7 +10,7 @@
 - Vietnamese TTS, subtitles, ambience and transition effects.
 
 ## 0.3 — Automatic image generation
-- Optional ComfyUI API connection using user-supplied workflow JSON and endpoint.
+- Expand the current ComfyUI API connector with user-supplied workflow JSON and checkpoint discovery.
 - Character reference image conditioning and reusable visual identity presets.
 - Batch generation of character/pose sheets and scene background plates.
 - Better retries, image review, asset versioning and prompt history.
@@ -39,7 +39,7 @@
 - The app must not automatically publish to social accounts.
 
 ## Known limits of the current prototype
-- AI images are currently prompted and uploaded by the user; the app does not yet submit generation jobs to ComfyUI automatically.
+- ComfyUI can create character and location images when a reachable API server is configured; shot-specific images can still be prompted and uploaded manually.
 - A whole character is currently animated as one transparent PNG sprite, not as separate limbs and face parts.
 - Basic sprite bob, drift, small rotation and camera pan/zoom are procedural.
 - Location and per-shot background images must be supplied for a visually rich series.
