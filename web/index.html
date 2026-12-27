@@ -99,6 +99,8 @@ video{width:min(100%,390px);aspect-ratio:9/16;background:#03060c;border-radius:1
         <div class="field"><label for="voice">Giọng tiếng Việt</label><select id="voice"><option value="vi-VN-NamMinhNeural">Nam Minh — nam</option><option value="vi-VN-HoaiMyNeural">Hoài Mỹ — nữ</option></select></div>
         
         <div class="field"><label for="ffmpegPath">Đường dẫn ffmpeg.exe (nếu chưa có trong PATH)</label><input id="ffmpegPath" placeholder="C:\\ffmpeg\\bin\\ffmpeg.exe"></div>
+        <div class="field"><label for="comfyUrl">ComfyUI API URL (tùy chọn, máy có GPU)</label><input id="comfyUrl" value="http://127.0.0.1:8188"></div>
+        <div class="field"><label for="comfyCheckpoint">Checkpoint ComfyUI</label><input id="comfyCheckpoint" value="sd_xl_base_1.0.safetensors"></div>
         <div class="field"><label for="renderProfile">Chất lượng render mặc định</label><select id="renderProfile"><option value="preview">Preview — nhẹ hơn</option><option value="final">Final — 720 × 1280</option></select></div>
       </div>
       <div class="actions"><button id="saveSettings">Lưu cấu hình</button><button class="secondary" id="checkStatus">Kiểm tra lại kết nối</button></div>
@@ -141,6 +143,8 @@ async function loadSettings(){
     if(s.gemini_model) $("geminiModel").value=s.gemini_model;
     if(s.voice) $("voice").value=s.voice;
     if(s.ffmpeg_path) $("ffmpegPath").value=s.ffmpeg_path;
+    if(s.comfyui_url) $("comfyUrl").value=s.comfyui_url;
+    if(s.comfyui_checkpoint) $("comfyCheckpoint").value=s.comfyui_checkpoint;
     if(s.render_profile) $("renderProfile").value=s.render_profile;
     if(s.has_gemini_key) $("geminiKey").placeholder="Đã lưu API key (để trống để giữ nguyên)";
   }catch(e){console.warn("Could not load local settings",e);}
@@ -152,6 +156,7 @@ async function refreshStatus(){
     pills.push('<span class="pill '+(s.ollama.available?"ok":"bad")+'">Ollama '+(s.ollama.available?"online":"offline")+'</span>');
     pills.push('<span class="pill '+(s.image_engine.available?"ok":"bad")+'">Image engine '+(s.image_engine.available?"ready":"missing")+'</span>');
     pills.push('<span class="pill '+(s.ffmpeg.available?"ok":"bad")+'">FFmpeg '+(s.ffmpeg.available?"ready":"missing")+'</span>');
+    pills.push('<span class="pill">'+(s.comfyui&&s.comfyui.available?"ComfyUI online":"ComfyUI optional")+'</span>');
     $("statusPills").innerHTML=pills.join("");
     $("hardwareDetails").innerHTML="Python "+escapeHtml(s.python)+" · Pillow "+(s.image_engine.available?"đã sẵn sàng":"chưa cài")+" · Ollama "+(s.ollama.available?"đã kết nối":"chưa kết nối")+" · Model: "+escapeHtml(s.configured_model||"chưa chọn")+"<br>FFmpeg: "+escapeHtml(s.ffmpeg.path||"chưa tìm thấy");
     if(s.provider) $("provider").value=s.provider;
@@ -348,6 +353,8 @@ async function saveSettings(){
     gemini_api_key:$("geminiKey").value.trim(),
     voice:$("voice").value,
     ffmpeg_path:$("ffmpegPath").value.trim(),
+    comfyui_url:$("comfyUrl").value.trim(),
+    comfyui_checkpoint:$("comfyCheckpoint").value.trim(),
     render_profile:$("renderProfile").value
   };
   try{
