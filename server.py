@@ -29,6 +29,8 @@ DEFAULT_CONFIG = {
     "ai_provider": "ollama",
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen3.5:4b",
+    "comfyui_url": "http://127.0.0.1:8188",
+    "comfyui_checkpoint": "sd_xl_base_1.0.safetensors",
     "gemini_api_key": "",
     "gemini_model": "gemini-3.8-flash",
     "voice": "vi-VN-NamMinhNeural",
@@ -109,6 +111,7 @@ def status_payload() -> dict:
         "ffmpeg": {"available": bool(ffmpeg), "path": ffmpeg or ""},
         "voice": cfg.get("voice"),
         "provider": cfg.get("ai_provider"),
+        "comfyui": comfyui_status(cfg),
     }
 
 
@@ -502,6 +505,136 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
     except Exception as exc:
         update(status="error", progress=100, message=str(exc))
 
+def comfyui_status(config: dict) -> dict:
+    url = config.get("comfyui_url", DEFAULT_CONFIG["comfyui_url"]).rstrip("/") + "/system_stats"
+    try:
+        req = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=2.5) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        return {"available": True, "device_count": len(payload.get("devices", []))}
+    except Exception:
+        return {"available": False, "device_count": 0}
+
+
+def comfyui_generate_image(prompt: str, config: dict, seed: int) -> bytes:
+    """Generate one SDXL image through a ComfyUI server with the standard API nodes."""
+    base = config.get("comfyui_url", DEFAULT_CONFIG["comfyui_url"]).rstrip("/")
+    checkpoint = config.get("comfyui_checkpoint", DEFAULT_CONFIG["comfyui_checkpoint"]).strip()
+    workflow = {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": checkpoint}},
+        "2": {"class_type": "EmptyLatentImage", "inputs": {"width": 768, "height": 1344, "batch_size": 1}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {
+            "text": "blurry, low quality, deformed anatomy, extra limbs, duplicate characters, text, watermark, logo, frame, border",
+            "clip": ["1", 1]
+        }},
+        "5": {"class_type": "KSampler", "inputs": {
+            "seed": int(seed) % 2147483647, "steps": 24, "cfg": 7.0,
+            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0,
+            "model": ["1", 0], "positive": ["3", 0], "negative": ["4", 0], "latent_image": ["2", 0]
+        }},
+        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+        "7": {"class_type": "SaveImage", "inputs": {"filename_prefix": "viettoon", "images": ["6", 0]}}
+    }
+    request = urllib.request.Request(
+        base + "/prompt",
+        data=json.dumps({"prompt": workflow, "client_id": uuid.uuid4().hex}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            queued = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError("Không gửi được job tới ComfyUI: " + str(exc))
+    prompt_id = queued.get("prompt_id")
+    if not prompt_id:
+        raise RuntimeError("ComfyUI không trả về prompt_id. Kiểm tra API workflow và checkpoint.")
+    deadline = time.time() + 900
+    while time.time() < deadline:
+        time.sleep(2)
+        history_url = base + "/history/" + urllib.parse.quote(str(prompt_id))
+        try:
+            with urllib.request.urlopen(history_url, timeout=20) as response:
+                history = json.loads(response.read().decode("utf-8"))
+        except Exception:
+            continue
+        record = history.get(prompt_id)
+        if not record:
+            continue
+        outputs = record.get("outputs", {})
+        image_items = outputs.get("7", {}).get("images", [])
+        if image_items:
+            item = image_items[0]
+            query = urllib.parse.urlencode({
+                "filename": item.get("filename", ""),
+                "subfolder": item.get("subfolder", ""),
+                "type": item.get("type", "output")
+            })
+            with urllib.request.urlopen(base + "/view?" + query, timeout=60) as response:
+                return response.read()
+        status = record.get("status", {})
+        if status.get("status_str") == "error" or status.get("completed") is False and status.get("messages"):
+            raise RuntimeError("ComfyUI báo lỗi khi tạo ảnh. Kiểm tra log của ComfyUI và checkpoint.")
+    raise TimeoutError("ComfyUI chưa tạo xong ảnh sau 15 phút.")
+
+
+def generate_project_images(job_id: str, project_id: str):
+    def update(**kwargs):
+        with JOBS_LOCK:
+            JOBS[job_id].update(kwargs)
+    try:
+        project = load_project(project_id)
+        prompts = get_image_prompts(project_id)
+        config = load_config()
+        if not comfyui_status(config)["available"]:
+            raise RuntimeError("Không kết nối được ComfyUI. Hãy chạy ComfyUI ở chế độ API hoặc nhập URL máy chủ trong Settings.")
+        assets = []
+        for character in prompts["characters"]:
+            assets.append(("character", character["id"], character["prompt"]))
+        for location in prompts["locations"]:
+            assets.append(("location", location["name"], location["prompt"]))
+        if not assets:
+            raise RuntimeError("Series chưa có nhân vật hoặc bối cảnh để tạo ảnh.")
+        for index, (asset_type, asset_id, prompt) in enumerate(assets, 1):
+            update(
+                status="running",
+                progress=int((index - 1) / len(assets) * 85) + 5,
+                message="ComfyUI đang tạo ảnh " + str(index) + "/" + str(len(assets)) + ": " + str(asset_id)
+            )
+            image_bytes = comfyui_generate_image(prompt, config, seed=260000 + index)
+            data_url = "data:image/png;base64," + base64.b64encode(image_bytes).decode("ascii")
+            store_image_asset({
+                "project_id": project_id,
+                "asset_type": asset_type,
+                "asset_id": asset_id,
+                "data_url": data_url
+            })
+            if asset_type == "character":
+                try:
+                    remove_character_background(project_id, asset_id)
+                except Exception:
+                    pass
+        project = load_project(project_id)
+        missing_alpha = []
+        try:
+            from PIL import Image
+            for character in project.get("characters", []):
+                relative = project.get("assets", {}).get("characters", {}).get(character.get("id"))
+                if relative:
+                    with Image.open(PROJECTS / project_id / relative) as im:
+                        if im.mode != "RGBA":
+                            missing_alpha.append(character.get("name", "Nhân vật"))
+        except Exception:
+            pass
+        message = "Đã tạo và nhập ảnh nhân vật/bối cảnh."
+        if missing_alpha:
+            message += " Ảnh nhân vật chưa tách nền: " + ", ".join(missing_alpha) + ". Cài rembg[cpu] để tách nền."
+        update(status="done", progress=100, message=message, assets_created=len(assets))
+    except Exception as exc:
+        update(status="error", progress=100, message=str(exc))
+
+
 def store_image_asset(payload: dict) -> dict:
     project_id = str(payload.get("project_id", ""))
     project = load_project(project_id)
@@ -718,6 +851,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/generate":
                 project = generate_series(payload)
                 return self.send_json({"ok": True, "project": project})
+            if path == "/api/comfyui/generate-assets":
+                project_id = str(payload.get("project_id", ""))
+                load_project(project_id)
+                job_id = uuid.uuid4().hex[:12]
+                with JOBS_LOCK:
+                    JOBS[job_id] = {"status": "queued", "progress": 0, "message": "Đang xếp hàng tạo ảnh bằng ComfyUI."}
+                threading.Thread(target=generate_project_images, args=(job_id, project_id), daemon=True).start()
+                return self.send_json({"ok": True, "job_id": job_id})
             if path == "/api/assets/upload":
                 result = store_image_asset(payload)
                 return self.send_json({"ok": True, **result})
