@@ -35,3 +35,34 @@ class CoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from PIL import Image
+from image_animation import _paste_sprite, _prepare_background, background_art_prompt, character_art_prompt
+
+
+class ImageAnimationTests(unittest.TestCase):
+    def test_background_motion_returns_portrait_canvas(self):
+        background = Image.new("RGB", (900, 1600), (80, 120, 160))
+        frame = _prepare_background(background, (180, 320), 0.5, {"camera_zoom_start": 1.0, "camera_zoom_end": 1.1})
+        self.assertEqual(frame.size, (180, 320))
+        self.assertEqual(frame.mode, "RGBA")
+
+    def test_transparent_character_sprite_is_composited(self):
+        canvas = Image.new("RGBA", (100, 200), (0, 0, 0, 255))
+        sprite = Image.new("RGBA", (20, 40), (255, 0, 0, 255))
+        _paste_sprite(canvas, sprite, 0.5, {"x": 0.5, "y": 0.95, "scale": 0.5})
+        self.assertGreater(canvas.getpixel((50, 140))[0], 200)
+
+    def test_prompts_use_character_identity_and_location_art_direction(self):
+        character = {"name": "Củ Hành", "appearance": "purple onion with a tiny scarf", "role": "hero", "personality": "curious"}
+        visual = {"style": "stylized 3D cartoon", "palette": "warm purple"}
+        self.assertIn("Củ Hành", character_art_prompt(character, visual))
+        location = {"name": "Khu chợ", "description": "colorful old market", "mood": "warm"}
+        prompt = background_art_prompt(location, visual)
+        self.assertIn("Khu chợ", prompt)
+        self.assertIn("No people", prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()
