@@ -101,3 +101,40 @@ def create_ambience(output_wav: str | Path, duration: float = 60.0, mood: str = 
         if block:
             wav.writeframesraw(block)
     return output_wav
+
+
+def create_sfx_track(output_wav: str | Path, duration: float, markers: list[float] | None = None, mood: str = "mystery"):
+    """Create original short transition chimes/swooshes using oscillators and noise."""
+    output_wav = Path(output_wav)
+    output_wav.parent.mkdir(parents=True, exist_ok=True)
+    sample_rate = 22050
+    duration = max(1.0, min(float(duration), 180.0))
+    total = int(sample_rate * duration)
+    buffer = [0.0] * total
+    events = markers or [0.15]
+    base = 260.0 if mood in {"mystery", "dark", "bí ẩn"} else 420.0
+    for event_index, start in enumerate(events):
+        start_sample = max(0, int(float(start) * sample_rate))
+        length = int(0.72 * sample_rate)
+        for j in range(min(length, total - start_sample)):
+            t = j / sample_rate
+            progress = j / max(1, length)
+            freq = base + (850.0 * progress if event_index % 2 == 0 else 420.0 * (1 - progress))
+            envelope = math.exp(-5.0 * progress) * min(1.0, progress * 12.0)
+            tone = math.sin(math.tau * freq * t) * 0.13
+            fizz = (random.Random(j + event_index).random() - 0.5) * 0.028
+            buffer[start_sample + j] += (tone + fizz) * envelope
+    with wave.open(str(output_wav), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        block = bytearray()
+        for value in buffer:
+            sample = int(max(-1.0, min(1.0, value)) * 32767)
+            block.extend(struct.pack("<h", sample))
+            if len(block) >= 8192:
+                wav.writeframesraw(block)
+                block.clear()
+        if block:
+            wav.writeframesraw(block)
+    return output_wav
