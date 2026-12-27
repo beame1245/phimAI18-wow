@@ -191,7 +191,7 @@ async function createSeries(){
       style:$("style").value,
       include_shots:$("produceShotBackgrounds").checked,
       include_poses:$("produceCharacterPoses").checked,
-      profile:"preview"
+      profile:$("renderProfile").value
     });
     pollProduction(data.job_id);
   }catch(e){
@@ -226,6 +226,14 @@ async function pollProduction(id){
     if(job.status==="error"){
       $("productionTitle").textContent="Quy trình bị dừng";
       $("generateStatus").textContent=job.message;
+      if(job.project_id){
+        try{
+          const draft=await api("/api/project?id="+encodeURIComponent(job.project_id));
+          state.project=draft.project;state.selected=0;
+          renderProjectOverview();renderBible();renderEpisodes();
+          $("productionVideos").innerHTML='<div class="callout warn">Bản nháp đã được lưu. Có thể mở các tab để kiểm tra nội dung hoặc cấu hình lại phần bị lỗi.</div>';
+        }catch(ignore){}
+      }
       $("generateBtn").disabled=false;$("generateBtn").textContent="🚀 Sản xuất trọn bộ series";
       toast(job.message,true);return;
     }
