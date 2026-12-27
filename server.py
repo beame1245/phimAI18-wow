@@ -94,14 +94,18 @@ def ollama_status(config: dict) -> dict:
 
 def status_payload() -> dict:
     cfg = load_config()
-    blender = executable("blender_path", "blender")
     ffmpeg = executable("ffmpeg_path", "ffmpeg")
     ollama = ollama_status(cfg)
+    try:
+        import PIL
+        image_engine = {"available": True, "version": getattr(PIL, "__version__", "")}
+    except Exception:
+        image_engine = {"available": False, "version": ""}
     return {
         "python": sys.version.split()[0],
         "ollama": ollama,
         "configured_model": cfg.get("ollama_model"),
-        "blender": {"available": bool(blender), "path": blender or ""},
+        "image_engine": image_engine,
         "ffmpeg": {"available": bool(ffmpeg), "path": ffmpeg or ""},
         "voice": cfg.get("voice"),
         "provider": cfg.get("ai_provider"),
