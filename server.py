@@ -482,7 +482,7 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
         if voice_file.exists():
             mux_cmd = [
                 ffmpeg, "-y", "-i", str(silent_video), "-i", str(voice_file), "-i", str(ambience), "-i", str(sfx_file),
-                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.12[b];[3:a]volume=0.35[s];[v][b][s]amix=inputs=3:duration=first:dropout_transition=2[a]",
+                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.12[b];[3:a]volume=0.35[s];[v][b][s]amix=inputs=3:duration=longest:dropout_transition=2[a]",
                 "-vf", vf, "-map", "0:v:0", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "25", "-c:a", "aac", "-b:a", "160k", "-shortest", str(final_video)
             ]
@@ -601,7 +601,8 @@ def comfyui_generate_image(prompt: str, config: dict, seed: int, reference_path:
         raise RuntimeError("Không gửi được job tới ComfyUI: " + str(exc))
     prompt_id = queued.get("prompt_id")
     if not prompt_id:
-        raise RuntimeError("ComfyUI không trả về prompt_id. Kiểm tra API workflow và checkpoint.")
+        detail = queued.get("error") or queued.get("node_errors") or queued
+        raise RuntimeError("ComfyUI từ chối workflow. Kiểm tra checkpoint, node types và custom nodes: " + json.dumps(detail, ensure_ascii=False)[:1800])
     deadline = time.time() + 900
     while time.time() < deadline:
         time.sleep(2)
