@@ -758,7 +758,7 @@ def store_image_asset(payload: dict) -> dict:
     asset_type = str(payload.get("asset_type", ""))
     asset_id = str(payload.get("asset_id", "")).strip()
     data_url = str(payload.get("data_url", ""))
-    if asset_type not in {"character", "location", "shot"}:
+    if asset_type not in {"character", "location", "shot", "pose"}:
         raise ValueError("Loại ảnh không hợp lệ.")
     if not asset_id or len(asset_id) > 100:
         raise ValueError("Thiếu mã nhân vật hoặc tên bối cảnh.")
@@ -884,6 +884,96 @@ def get_image_prompts(project_id: str) -> dict:
     }
 
 
+def full_production_worker(job_id: str, payload: dict):
+    def update(**kwargs):
+        with JOBS_LOCK:
+            JOBS[job_id].update(kwargs)
+    try:
+        update(status="running", progress=2, message="Đang phát triển ý tưởng thành cả mùa phim...")
+        project = generate_series(payload)
+        project_id = project["id"]
+        update(project_id=project_id, project_title=project.get("title"), progress=12,
+               message="Đã có kịch bản. Đang chuẩn bị tạo toàn bộ hình ảnh...")
+
+        include_shots = bool(payload.get("include_shots", True))
+        include_poses = bool(payload.get("include_poses", True))
+        def image_progress(**kwargs):
+            raw = int(kwargs.get("progress", 0))
+            update(progress=min(58, 12 + int(raw * 0.8)), message=kwargs.get("message", "Đang tạo ảnh AI..."))
+        asset_result = create_project_images(
+            project_id, include_shots=include_shots, include_poses=include_poses,
+            progress_callback=image_progress
+        )
+        update(progress=60, message="Đã tạo " + str(asset_result["assets_created"]) + " tài sản hình ảnh. Đang dựng các tập...")
+
+        config = load_config()
+        from audio_engine import generate_voice, build_srt
+        episodes = project.get("episodes", [])
+        profile = str(payload.get("profile", config.get("render_profile", "preview")))
+        if profile not in {"preview", "final"}:
+            profile = "preview"
+        videos = []
+        warnings = []
+
+        for index, episode in enumerate(episodes):
+            episode_number = index + 1
+            outdir = safe_episode_dir(project_id, episode_number)
+            narration = episode_narration(episode)
+            update(
+                progress=60 + int(index / max(1, len(episodes)) * 38),
+                message="Tập " + str(episode_number) + "/" + str(len(episodes)) + ": tạo giọng Việt và phụ đề..."
+            )
+            try:
+                generate_voice(narration, outdir / "voice.mp3", config.get("voice", "vi-VN-NamMinhNeural"))
+            except Exception as voice_error:
+                (outdir / "voice.srt").write_text(build_srt(narration), encoding="utf-8")
+                warnings.append("Tập " + str(episode_number) + " chưa tạo được giọng đọc: " + str(voice_error)[:180])
+
+            child_id = uuid.uuid4().hex[:12]
+            with JOBS_LOCK:
+                JOBS[child_id] = {"status": "queued", "progress": 0, "message": "Đang xếp hàng render tập " + str(episode_number)}
+            thread = threading.Thread(
+                target=render_worker,
+                args=(child_id, project_id, index, profile),
+                daemon=True
+            )
+            thread.start()
+            while thread.is_alive():
+                with JOBS_LOCK:
+                    child = dict(JOBS.get(child_id, {}))
+                child_progress = int(child.get("progress", 0))
+                overall = 60 + int(((index + child_progress / 100.0) / max(1, len(episodes))) * 38)
+                update(
+                    progress=min(98, overall),
+                    message="Đang dựng tập " + str(episode_number) + "/" + str(len(episodes)) + ": " + str(child.get("message", "Đang render..."))
+                )
+                time.sleep(1.0)
+            thread.join()
+            with JOBS_LOCK:
+                child = dict(JOBS.get(child_id, {}))
+            if child.get("status") != "done":
+                raise RuntimeError("Không thể dựng tập " + str(episode_number) + ": " + str(child.get("message", "Lỗi không xác định")))
+            videos.append({
+                "episode": episode_number,
+                "title": episode.get("title", "Tập " + str(episode_number)),
+                "url": child.get("video_url")
+            })
+
+        project = load_project(project_id)
+        project["production_status"] = "complete"
+        project["production_warnings"] = warnings
+        save_project(project)
+        update(
+            status="done", progress=100,
+            message="Đã sản xuất xong " + str(len(videos)) + " tập phim.",
+            project_id=project_id, project_title=project.get("title"),
+            videos=videos, warnings=warnings,
+            assets_created=asset_result["assets_created"]
+        )
+    except Exception as exc:
+        update(status="error", progress=100, message=str(exc))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ViettoonStudio/0.1"
 
@@ -992,6 +1082,17 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/generate":
                 project = generate_series(payload)
                 return self.send_json({"ok": True, "project": project})
+            if path == "/api/production/start":
+                config = load_config()
+                if not comfyui_status(config)["available"]:
+                    raise ValueError("Chưa kết nối ComfyUI. Cần cấu hình một ComfyUI API server có GPU trong mục Cấu hình trước khi sản xuất tự động.")
+                if not executable("ffmpeg_path", "ffmpeg"):
+                    raise ValueError("Chưa tìm thấy FFmpeg. Cài FFmpeg rồi cấu hình đường dẫn trước khi sản xuất.")
+                job_id = uuid.uuid4().hex[:12]
+                with JOBS_LOCK:
+                    JOBS[job_id] = {"status": "queued", "progress": 0, "message": "Đang xếp hàng sản xuất cả series."}
+                threading.Thread(target=full_production_worker, args=(job_id, payload), daemon=True).start()
+                return self.send_json({"ok": True, "job_id": job_id})
             if path == "/api/comfyui/generate-assets":
                 project_id = str(payload.get("project_id", ""))
                 load_project(project_id)
