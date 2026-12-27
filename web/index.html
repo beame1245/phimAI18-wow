@@ -200,6 +200,47 @@ function renderBible(){
     '<div class="panel"><div class="section-head"><div><h2>Dàn nhân vật</h2><p class="muted small">Ngoại hình và tính cách được lưu để dùng xuyên tập.</p></div><span class="pill">'+(p.characters||[]).length+' CAST</span></div><div class="grid3">'+(cast||'<p>Chưa có nhân vật</p>')+'</div></div>'+
     '<div class="panel"><h2>World Builder — địa điểm</h2><div class="grid3">'+locs+'</div><div class="divider"></div><h3>Quy tắc continuity</h3><ul class="muted">'+rules+'</ul></div>';
 }
+
+async function loadAssetPrompts(){
+  const p=state.project;if(!p||!$("assetStudio"))return;
+  try{
+    const response=await api("/api/prompts?id="+encodeURIComponent(p.id));
+    const prompts=response.prompts;
+    const charHtml=(prompts.characters||[]).map((item,i)=>{
+      const done=item.uploaded;
+      return '<div class="character" style="margin-bottom:10px"><div class="ep-top"><strong>'+escapeHtml(item.name)+'</strong><span class="pill '+(done?"ok":"")+'">'+(done?"Đã có ảnh":"Thiếu ảnh")+'</span></div><p class="small muted">Ảnh toàn thân PNG, nền trong suốt. Nhân vật đứng riêng, không có nhân vật phụ.</p><textarea readonly rows="5" id="charPrompt_'+i+'">'+escapeHtml(item.prompt)+'</textarea><div class="actions"><button class="secondary" data-copy="charPrompt_'+i+'">Copy prompt</button><label class="secondary" style="display:inline-flex;align-items:center;margin:0;cursor:pointer;border-radius:12px;padding:10px 14px">Tải ảnh nhân vật<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-kind="character" data-upload-id="'+escapeHtml(item.id)+'" style="display:none"></label>'+(done?'<button class="ghost" data-remove-bg="'+escapeHtml(item.id)+'">Tách nền</button>':"")+'</div></div>';
+    }).join("");
+    const locHtml=(prompts.locations||[]).map((item,i)=>{
+      const done=item.uploaded;
+      return '<div class="character" style="margin-bottom:10px"><div class="ep-top"><strong>'+escapeHtml(item.name)+'</strong><span class="pill '+(done?"ok":"")+'">'+(done?"Đã có ảnh nền":"Thiếu ảnh nền")+'</span></div><p class="small muted">Ảnh bối cảnh dọc 9:16, không có nhân vật hoặc chữ.</p><textarea readonly rows="4" id="locPrompt_'+i+'">'+escapeHtml(item.prompt)+'</textarea><div class="actions"><button class="secondary" data-copy="locPrompt_'+i+'">Copy prompt</button><label class="secondary" style="display:inline-flex;align-items:center;margin:0;cursor:pointer;border-radius:12px;padding:10px 14px">Tải ảnh bối cảnh<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-kind="location" data-upload-id="'+escapeHtml(item.name)+'" style="display:none"></label></div></div>';
+    }).join("");
+    $("assetStudio").innerHTML='<h3>Nhân vật</h3>'+charHtml+'<div class="divider"></div><h3>Bối cảnh</h3>'+locHtml;
+    document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",async()=>{const el=$(b.dataset.copy);try{await navigator.clipboard.writeText(el.value);toast("Đã copy prompt ảnh.");}catch(e){el.select();document.execCommand("copy");toast("Đã copy prompt ảnh.");}}));
+    document.querySelectorAll("[data-upload-kind]").forEach(input=>input.addEventListener("change",()=>{if(input.files&&input.files[0])uploadAsset(input.dataset.uploadKind,input.dataset.uploadId,input.files[0]);}));
+    document.querySelectorAll("[data-remove-bg]").forEach(b=>b.addEventListener("click",()=>removeBg(b.dataset.removeBg)));
+  }catch(e){$("assetStudio").textContent=e.message;}
+}
+async function uploadAsset(kind,id,file){
+  const p=state.project;if(!p)return;
+  if(file.size>18*1024*1024){toast("Ảnh tối đa 18 MB.",true);return;}
+  const reader=new FileReader();
+  reader.onload=async()=>{
+    try{
+      const res=await api("/api/assets/upload",{project_id:p.id,asset_type:kind,asset_id:id,data_url:reader.result});
+      state.project=res.project;renderBible();toast("Đã lưu ảnh "+(kind==="character"?"nhân vật":"bối cảnh")+".");
+    }catch(e){toast(e.message,true);}
+  };
+  reader.onerror=()=>toast("Không đọc được file ảnh.",true);
+  reader.readAsDataURL(file);
+}
+async function removeBg(id){
+  const p=state.project;if(!p)return;
+  try{
+    const res=await api("/api/assets/remove-background",{project_id:p.id,character_id:id});
+    state.project=res.project;renderBible();toast("Đã tách nền nhân vật.");
+  }catch(e){toast(e.message,true);}
+}
+
 function chooseEpisode(index){state.selected=index;renderEpisodes();}
 function renderEpisodes(){
   const p=state.project;if(!p)return;
