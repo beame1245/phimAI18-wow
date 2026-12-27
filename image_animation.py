@@ -277,3 +277,22 @@ def shot_art_prompt(shot: dict, project: dict) -> str:
         ". Series art direction: " + str(project.get("visual_bible", {}).get("style", "")) +
         ". Keep the established palette and environment design language."
     )
+
+def character_pose_prompt(character: dict, shot: dict, visual_bible: dict) -> str:
+    """Ask img2img to preserve a character reference while changing its pose for one scene."""
+    return (
+        "Use the supplied reference image as the same exact character. Preserve identity, face, body proportions, "
+        "colors, markings, clothing, accessories and silhouette. Do not redesign the character. "
+        "Create a full-body production-ready animated-film character sprite, centered, feet visible, "
+        "clean silhouette, isolated on a plain light neutral background for automatic background removal. "
+        "No extra characters, no text, no watermark. Change only pose, expression and small gesture to match this scene. "
+        "The character is performing this action: " + str(shot.get("action", "")) +
+        ". Emotion: " + str(shot.get("mood", "")) +
+        ". Camera framing: " + str(shot.get("camera", "medium")) +
+        ". Character: " + str(character.get("name", "")) +
+        ". Character identity and appearance: " + str(character.get("appearance", "")) +
+        ". Clothing and accessories must remain exactly as in the reference. "
+        "Series art direction: " + str(visual_bible.get("style", "")) +
+        ". Palette: " + str(visual_bible.get("palette", "")) + "."
+    )
+
