@@ -263,9 +263,7 @@ def background_art_prompt(location: dict, visual_bible: dict) -> str:
 
 def shot_art_prompt(shot: dict, project: dict) -> str:
     return (
-        "Create a vertical 9:16 cinematic animation storyboard frame for an episodic animated short. "
-        "Do not add text or subtitles. Keep the art style, color palette, character design and lighting "
-        "consistent with the existing series reference images. Scene action: " + str(shot.get("action", "")) +
+        "Create a vertical 9:16 background plate for a cinematic animated short. No people, no characters, no animals, no text, no subtitles, no watermark. Leave clear space for a separate transparent character sprite to be composited on top. Keep the series art style, color palette and lighting consistent. Scene environment and atmosphere: " + str(shot.get("action", "")) +
         ". Location: " + str(shot.get("location", "")) +
         ". Camera: " + str(shot.get("camera", "medium")) +
         ". Mood: " + str(shot.get("mood", "")) +
