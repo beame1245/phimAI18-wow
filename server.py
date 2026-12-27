@@ -707,7 +707,7 @@ def store_image_asset(payload: dict) -> dict:
     elif asset_type == "location":
         if not any(str(loc.get("name", "")) == asset_id for loc in project.get("locations", [])):
             raise ValueError("Không tìm thấy bối cảnh trong series.")
-    else:
+    elif asset_type == "shot":
         shot_match = re.fullmatch(r"ep(\d{2})_scene(\d{2})", asset_id)
         if not shot_match:
             raise ValueError("Mã cảnh phải có dạng ep01_scene01.")
@@ -715,6 +715,16 @@ def store_image_asset(payload: dict) -> dict:
         episodes = project.get("episodes", [])
         if ep_index < 0 or ep_index >= len(episodes) or shot_index < 0 or shot_index >= len(episodes[ep_index].get("scenes", [])):
             raise ValueError("Không tìm thấy cảnh trong storyboard.")
+    else:
+        pose_match = re.fullmatch(r"ep(\d{2})_scene(\d{2})_(.+)", asset_id)
+        if not pose_match:
+            raise ValueError("Mã pose phải có dạng ep01_scene01_char_01.")
+        ep_index, shot_index, character_id = int(pose_match.group(1)) - 1, int(pose_match.group(2)) - 1, pose_match.group(3)
+        episodes = project.get("episodes", [])
+        if (ep_index < 0 or ep_index >= len(episodes) or shot_index < 0
+                or shot_index >= len(episodes[ep_index].get("scenes", []))
+                or not any(c.get("id") == character_id for c in project.get("characters", []))):
+            raise ValueError("Không tìm thấy cảnh hoặc nhân vật cho pose này.")
     match = re.fullmatch(r"data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)", data_url)
     if not match:
         raise ValueError("Ảnh phải là PNG, JPG hoặc WEBP.")
@@ -733,44 +743,56 @@ def store_image_asset(payload: dict) -> dict:
     except Exception:
         raise ValueError("Không đọc được ảnh. Hãy thử xuất lại thành PNG hoặc JPG.")
     safe_name = re.sub(r"[^a-zA-Z0-9_-]", "-", asset_id).strip("-_")[:55] or "asset"
-    folder = "characters" if asset_type == "character" else "locations" if asset_type == "location" else "shots"
+    folder = "characters" if asset_type == "character" else "locations" if asset_type == "location" else "shots" if asset_type == "shot" else "poses"
     relative = Path("assets") / folder / (safe_name + "." + extension)
     target = (PROJECTS / project_id / relative).resolve()
     if not target.is_relative_to((PROJECTS / project_id).resolve()):
         raise ValueError("Đường dẫn ảnh không hợp lệ.")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(binary)
-    map_name = "characters" if asset_type == "character" else "locations" if asset_type == "location" else "shots"
+    map_name = "characters" if asset_type == "character" else "locations" if asset_type == "location" else "shots" if asset_type == "shot" else "poses"
     asset_map = project.setdefault("assets", {}).setdefault(map_name, {})
     asset_map[asset_id] = relative.as_posix()
     save_project(project)
     return {"project": project, "asset_path": relative.as_posix()}
 
 
-def remove_character_background(project_id: str, character_id: str) -> dict:
+def remove_asset_background(project_id: str, asset_type: str, asset_id: str) -> dict:
     project = load_project(project_id)
-    current = project.get("assets", {}).get("characters", {}).get(character_id)
+    map_name = "characters" if asset_type == "character" else "poses" if asset_type == "pose" else ""
+    if not map_name:
+        raise ValueError("Loại ảnh không hỗ trợ tách nền.")
+    current = project.get("assets", {}).get(map_name, {}).get(asset_id)
     if not current:
-        raise ValueError("Nhân vật này chưa có ảnh. Hãy tải ảnh lên trước.")
+        raise ValueError("Ảnh chưa được lưu trong thư viện.")
     try:
         from rembg import remove
     except Exception:
-        raise RuntimeError("Chưa cài rembg. Chạy: pip install rembg[cpu] rồi khởi động lại studio.")
+        raise RuntimeError("Chưa cài rembg. Chạy pip install rembg[cpu] rồi khởi động lại studio.")
     source_path = (PROJECTS / project_id / current).resolve()
     if not source_path.is_relative_to((PROJECTS / project_id).resolve()) or not source_path.is_file():
-        raise ValueError("Không tìm thấy file ảnh nhân vật.")
+        raise ValueError("Không tìm thấy file ảnh.")
     import io
     from PIL import Image
     result = remove(source_path.read_bytes())
     image = Image.open(io.BytesIO(result)).convert("RGBA")
-    relative = Path("assets") / "characters" / (re.sub(r"[^a-zA-Z0-9_-]", "-", character_id) + ".png")
+    safe_name = re.sub(r"[^a-zA-Z0-9_-]", "-", asset_id).strip("-_")[:55] or "asset"
+    folder = "characters" if asset_type == "character" else "poses"
+    relative = Path("assets") / folder / (safe_name + ".png")
     target = (PROJECTS / project_id / relative).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     image.save(target, "PNG")
-    project.setdefault("assets", {}).setdefault("characters", {})[character_id] = relative.as_posix()
+    project.setdefault("assets", {}).setdefault(map_name, {})[asset_id] = relative.as_posix()
     save_project(project)
     return {"project": project, "asset_path": relative.as_posix()}
 
+
+def remove_character_background(project_id: str, character_id: str) -> dict:
+    return remove_asset_background(project_id, "character", character_id)
+
+
+def remove_pose_background(project_id: str, pose_id: str) -> dict:
+    return remove_asset_background(project_id, "pose", pose_id)
 
 def get_image_prompts(project_id: str) -> dict:
     project = load_project(project_id)
