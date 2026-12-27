@@ -82,17 +82,24 @@ def _paste_sprite(canvas: Image.Image, sprite: Image.Image, progress: float, act
     canvas.alpha_composite(frame, (x, y))
 
 
+_VIGNETTE_CACHE: dict[tuple[int, int, float], Image.Image] = {}
+
+
 def _apply_vignette(image: Image.Image, strength: float = 0.10) -> Image.Image:
     if strength <= 0:
         return image
     width, height = image.size
-    mask = Image.new("L", (width, height), 0)
-    pixels = mask.load()
-    max_r = math.sqrt((width / 2) ** 2 + (height / 2) ** 2)
-    for y in range(height):
-        for x in range(width):
-            r = math.sqrt((x - width / 2) ** 2 + (y - height / 2) ** 2) / max_r
-            pixels[x, y] = int(255 * max(0.0, min(1.0, (r - 0.25) / 0.75)) * strength)
+    cache_key = (width, height, float(strength))
+    mask = _VIGNETTE_CACHE.get(cache_key)
+    if mask is None:
+        mask = Image.new("L", (width, height), 0)
+        pixels = mask.load()
+        max_r = math.sqrt((width / 2) ** 2 + (height / 2) ** 2)
+        for y in range(height):
+            for x in range(width):
+                r = math.sqrt((x - width / 2) ** 2 + (y - height / 2) ** 2) / max_r
+                pixels[x, y] = int(255 * max(0.0, min(1.0, (r - 0.25) / 0.75)) * strength)
+        _VIGNETTE_CACHE[cache_key] = mask
     dark = Image.new("RGBA", (width, height), (0, 0, 0, 255))
     dark.putalpha(mask)
     return Image.alpha_composite(image, dark)
@@ -160,11 +167,11 @@ def render_episode_images(
         "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", str(width) + "x" + str(height),
         "-r", str(fps), "-i", "-",
-        "-an", "-c:v", "libx264", "-preset", "ultrafast",
+        "-an", "-loglevel", "error", "-c:v", "libx264", "-preset", "ultrafast",
         "-crf", "25", "-pix_fmt", "yuv420p",
         str(output_mp4),
     ]
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     total_frames = 0
     try:
         for shot_index, shot in enumerate(shots):
