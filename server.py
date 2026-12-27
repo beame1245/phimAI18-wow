@@ -473,12 +473,19 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
         if merged.returncode != 0:
             raise RuntimeError("FFmpeg ghép cảnh lỗi: " + (merged.stderr or "")[-2500:])
 
-        from audio_engine import create_ambience
+        from audio_engine import create_ambience, create_sfx_track
         mood = "mystery"
         if episode.get("scenes"):
             mood = str(episode["scenes"][0].get("mood", "mystery"))
         ambience = outdir / "ambience.wav"
-        create_ambience(ambience, duration=max(10, sum(int(s.get("duration_seconds", 8)) for s in episode.get("scenes", []))), mood=mood)
+        total_duration = max(10, sum(int(s.get("duration_seconds", 8)) for s in episode.get("scenes", [])))
+        create_ambience(ambience, duration=total_duration, mood=mood)
+        sfx_file = outdir / "sfx.wav"
+        markers, cursor = [], 0.0
+        for scene in episode.get("scenes", [])[:-1]:
+            cursor += int(scene.get("duration_seconds", 8))
+            markers.append(cursor)
+        create_sfx_track(sfx_file, total_duration, markers, mood)
         voice_file = outdir / "voice.mp3"
         subtitle_file = outdir / "voice.srt"
         if not subtitle_file.exists():
@@ -492,15 +499,16 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
         vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280" + subtitle_filter
         if voice_file.exists():
             mux_cmd = [
-                ffmpeg, "-y", "-i", str(silent_video), "-i", str(voice_file), "-i", str(ambience),
-                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.16[b];[v][b]amix=inputs=2:duration=longest:dropout_transition=2[a]",
+                ffmpeg, "-y", "-i", str(silent_video), "-i", str(voice_file), "-i", str(ambience), "-i", str(sfx_file),
+                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.12[b];[3:a]volume=0.35[s];[v][b][s]amix=inputs=3:duration=longest:dropout_transition=2[a]",
                 "-vf", vf, "-map", "0:v:0", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "25", "-c:a", "aac", "-b:a", "160k", "-shortest", str(final_video)
             ]
         else:
             mux_cmd = [
-                ffmpeg, "-y", "-i", str(silent_video), "-i", str(ambience),
-                "-vf", vf, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast",
+                ffmpeg, "-y", "-i", str(silent_video), "-i", str(ambience), "-i", str(sfx_file),
+                "-filter_complex", "[1:a]volume=0.12[b];[2:a]volume=0.35[s];[b][s]amix=inputs=2:duration=longest[a]",
+                "-vf", vf, "-map", "0:v:0", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "25", "-c:a", "aac", "-shortest", str(final_video)
             ]
         update(progress=88, message="Đang xuất video dọc 9:16, phụ đề và âm thanh...")
@@ -545,6 +553,15 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         if path == "/api/status":
             return self.send_json(status_payload())
+        if path == "/api/settings":
+            cfg = load_config()
+            return self.send_json({"settings": {
+                "ai_provider": cfg["ai_provider"], "ollama_url": cfg["ollama_url"],
+                "ollama_model": cfg["ollama_model"], "gemini_model": cfg["gemini_model"],
+                "has_gemini_key": bool(cfg["gemini_api_key"]), "voice": cfg["voice"],
+                "blender_path": cfg["blender_path"], "ffmpeg_path": cfg["ffmpeg_path"],
+                "render_profile": cfg["render_profile"]
+            }})
         if path == "/api/projects":
             ensure_dirs()
             entries = []
