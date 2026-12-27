@@ -579,7 +579,7 @@ def comfyui_generate_image(prompt: str, config: dict, seed: int) -> bytes:
     raise TimeoutError("ComfyUI chưa tạo xong ảnh sau 15 phút.")
 
 
-def generate_project_images(job_id: str, project_id: str):
+def generate_project_images(job_id: str, project_id: str, include_shots: bool = False):
     def update(**kwargs):
         with JOBS_LOCK:
             JOBS[job_id].update(kwargs)
@@ -594,6 +594,10 @@ def generate_project_images(job_id: str, project_id: str):
             assets.append(("character", character["id"], character["prompt"]))
         for location in prompts["locations"]:
             assets.append(("location", location["name"], location["prompt"]))
+        if include_shots:
+            for episode in prompts["shots"]:
+                for shot in episode.get("shots", []):
+                    assets.append(("shot", shot["id"], shot["prompt"]))
         if not assets:
             raise RuntimeError("Series chưa có nhân vật hoặc bối cảnh để tạo ảnh.")
         for index, (asset_type, asset_id, prompt) in enumerate(assets, 1):
@@ -859,7 +863,8 @@ class Handler(BaseHTTPRequestHandler):
                 job_id = uuid.uuid4().hex[:12]
                 with JOBS_LOCK:
                     JOBS[job_id] = {"status": "queued", "progress": 0, "message": "Đang xếp hàng tạo ảnh bằng ComfyUI."}
-                threading.Thread(target=generate_project_images, args=(job_id, project_id), daemon=True).start()
+                include_shots = bool(payload.get("include_shots", False))
+                threading.Thread(target=generate_project_images, args=(job_id, project_id, include_shots), daemon=True).start()
                 return self.send_json({"ok": True, "job_id": job_id})
             if path == "/api/assets/upload":
                 result = store_image_asset(payload)
