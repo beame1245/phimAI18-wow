@@ -220,12 +220,49 @@ async function loadAssetPrompts(){
       const done=item.uploaded;
       return '<div class="character" style="margin-bottom:10px"><div class="ep-top"><strong>'+escapeHtml(item.name)+'</strong><span class="pill '+(done?"ok":"")+'">'+(done?"Đã có ảnh nền":"Thiếu ảnh nền")+'</span></div><p class="small muted">Ảnh bối cảnh dọc 9:16, không có nhân vật hoặc chữ.</p><textarea readonly rows="4" id="locPrompt_'+i+'">'+escapeHtml(item.prompt)+'</textarea><div class="actions"><button class="secondary" data-copy="locPrompt_'+i+'">Copy prompt</button><label class="secondary" style="display:inline-flex;align-items:center;margin:0;cursor:pointer;border-radius:12px;padding:10px 14px">Tải ảnh bối cảnh<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-kind="location" data-upload-id="'+escapeHtml(item.name)+'" style="display:none"></label></div></div>';
     }).join("");
-    $("assetStudio").innerHTML='<h3>Nhân vật</h3>'+charHtml+'<div class="divider"></div><h3>Bối cảnh</h3>'+locHtml;
+    $("assetStudio").innerHTML='<div class="callout good">Nếu đã cấu hình một ComfyUI API server có checkpoint, studio có thể tự tạo ảnh cho toàn bộ nhân vật và địa điểm.</div><div class="actions"><button id="generateComfyAssets">✦ Tạo ảnh tự động bằng ComfyUI</button></div><div id="comfyAssetProgress" class="hidden" style="margin:10px 0"><div class="small muted" id="comfyAssetMessage">Đang tạo ảnh…</div><div class="progress" style="margin-top:7px"><span id="comfyAssetBar"></span></div></div><div class="divider"></div><h3>Nhân vật</h3>'+charHtml+'<div class="divider"></div><h3>Bối cảnh</h3>'+locHtml;
     document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",async()=>{const el=$(b.dataset.copy);try{await navigator.clipboard.writeText(el.value);toast("Đã copy prompt ảnh.");}catch(e){el.select();document.execCommand("copy");toast("Đã copy prompt ảnh.");}}));
     document.querySelectorAll("[data-upload-kind]").forEach(input=>input.addEventListener("change",()=>{if(input.files&&input.files[0])uploadAsset(input.dataset.uploadKind,input.dataset.uploadId,input.files[0]);}));
     document.querySelectorAll("[data-remove-bg]").forEach(b=>b.addEventListener("click",()=>removeBg(b.dataset.removeBg)));
+    $("generateComfyAssets").addEventListener("click",startComfyAssetGeneration);
   }catch(e){$("assetStudio").textContent=e.message;}
 }
+
+async function startComfyAssetGeneration(){
+  const p=state.project;if(!p)return;
+  const button=$("generateComfyAssets");button.disabled=true;
+  $("comfyAssetProgress").classList.remove("hidden");
+  $("comfyAssetMessage").textContent="Đang kết nối ComfyUI và tạo ảnh nhân vật/bối cảnh...";
+  $("comfyAssetBar").style.width="2%";
+  try{
+    const res=await api("/api/comfyui/generate-assets",{project_id:p.id});
+    pollComfyAssetJob(res.job_id);
+  }catch(e){
+    $("comfyAssetMessage").textContent=e.message;
+    button.disabled=false;toast(e.message,true);
+  }
+}
+async function pollComfyAssetJob(id){
+  try{
+    const res=await api("/api/job/"+id);const job=res.job;
+    $("comfyAssetMessage").textContent=(job.message||"Đang tạo ảnh")+" · "+(job.progress||0)+"%";
+    $("comfyAssetBar").style.width=(job.progress||0)+"%";
+    if(job.status==="done"){
+      const refreshed=await api("/api/project?id="+encodeURIComponent(state.project.id));
+      state.project=refreshed.project;renderProjectOverview();renderBible();renderEpisodes();
+      toast("Đã tạo và nhập ảnh nhân vật/bối cảnh.");
+      return;
+    }
+    if(job.status==="error"){
+      $("generateComfyAssets").disabled=false;toast(job.message,true);return;
+    }
+    state.jobTimer=setTimeout(()=>pollComfyAssetJob(id),3000);
+  }catch(e){
+    $("comfyAssetMessage").textContent=e.message;
+    $("generateComfyAssets").disabled=false;toast(e.message,true);
+  }
+}
+
 async function uploadAsset(kind,id,file){
   const p=state.project;if(!p)return;
   if(file.size>18*1024*1024){toast("Ảnh tối đa 18 MB.",true);return;}
