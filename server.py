@@ -430,77 +430,51 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
         with JOBS_LOCK:
             JOBS[job_id].update(kwargs)
     try:
-        update(status="running", progress=5, message="Đang chuẩn bị cảnh 3D...")
+        update(status="running", progress=5, message="Đang chuẩn bị ảnh nhân vật và bối cảnh...")
         project = load_project(project_id)
         if episode_index < 0 or episode_index >= len(project.get("episodes", [])):
             raise ValueError("Không tìm thấy tập được chọn.")
-        episode = project["episodes"][episode_index]
-        episode_number = episode_index + 1
-        outdir = safe_episode_dir(project_id, episode_number)
-        render_dir = outdir / "shots"
-        render_dir.mkdir(parents=True, exist_ok=True)
-        temp_project = outdir / "render_input.json"
-        temp_project.write_text(json.dumps(project, ensure_ascii=False), encoding="utf-8")
-
-        blender = executable("blender_path", "blender")
+        outdir = safe_episode_dir(project_id, episode_index + 1)
         ffmpeg = executable("ffmpeg_path", "ffmpeg")
-        if not blender:
-            raise RuntimeError("Không tìm thấy Blender. Cài Blender rồi nhập đường dẫn blender.exe trong Settings.")
         if not ffmpeg:
             raise RuntimeError("Không tìm thấy FFmpeg. Cài FFmpeg và thêm thư mục bin vào PATH.")
 
-        cmd = [
-            blender, "-b", "--python", str(BLENDER_SCRIPT), "--",
-            str(temp_project), str(episode_index), str(render_dir), profile
-        ]
-        update(progress=12, message="Blender đang dựng và render các cảnh low-poly 3D...")
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=7200, cwd=str(ROOT))
-        if result.returncode != 0:
-            raise RuntimeError("Blender render lỗi: " + (result.stderr or result.stdout or "Không rõ nguyên nhân")[-3000:])
-
-        shot_files = sorted(render_dir.glob("shot_*.mp4"))
-        if not shot_files:
-            raise RuntimeError("Blender chưa tạo được video cảnh nào.")
-        concat_file = outdir / "concat.txt"
-        concat_file.write_text(
-            "".join("file '" + p.resolve().as_posix().replace("'", "'\\\\''") + "'\n" for p in shot_files),
-            encoding="utf-8"
+        from image_animation import render_episode_images
+        silent_video = outdir / "image_animation.mp4"
+        update(progress=12, message="Đang nội suy chuyển động ảnh, camera và các lớp nhân vật...")
+        render_info = render_episode_images(
+            project, episode_index, PROJECTS / project_id, silent_video, ffmpeg, profile
         )
-        silent_video = outdir / "silent.mp4"
-        concat_cmd = [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(silent_video)]
-        update(progress=75, message="Đang ghép các cảnh và chuẩn bị âm thanh...")
-        merged = subprocess.run(concat_cmd, capture_output=True, text=True, timeout=1800)
-        if merged.returncode != 0:
-            raise RuntimeError("FFmpeg ghép cảnh lỗi: " + (merged.stderr or "")[-2500:])
 
-        from audio_engine import create_ambience, create_sfx_track
+        from audio_engine import create_ambience, create_sfx_track, build_srt
+        episode = project["episodes"][episode_index]
+        total_duration = max(10, sum(int(s.get("duration_seconds", 8)) for s in episode.get("scenes", [])))
         mood = "mystery"
         if episode.get("scenes"):
             mood = str(episode["scenes"][0].get("mood", "mystery"))
         ambience = outdir / "ambience.wav"
-        total_duration = max(10, sum(int(s.get("duration_seconds", 8)) for s in episode.get("scenes", [])))
-        create_ambience(ambience, duration=total_duration, mood=mood)
         sfx_file = outdir / "sfx.wav"
         markers, cursor = [], 0.0
         for scene in episode.get("scenes", [])[:-1]:
             cursor += int(scene.get("duration_seconds", 8))
             markers.append(cursor)
+        create_ambience(ambience, duration=total_duration, mood=mood)
         create_sfx_track(sfx_file, total_duration, markers, mood)
+
         voice_file = outdir / "voice.mp3"
         subtitle_file = outdir / "voice.srt"
         if not subtitle_file.exists():
-            from audio_engine import build_srt
             subtitle_file.write_text(build_srt(episode_narration(episode)), encoding="utf-8")
         final_video = outdir / "episode_final.mp4"
-        subtitle_filter = ""
-        if subtitle_file.exists():
-            subpath = subtitle_file.resolve().as_posix().replace(":", r"\:").replace("'", r"\'")
-            subtitle_filter = ",subtitles=filename='" + subpath + "':force_style='FontName=Arial,FontSize=20,Outline=2,Shadow=1,Alignment=2,MarginV=100'"
+        subpath = subtitle_file.resolve().as_posix().replace(":", r"\:").replace("'", r"\'")
+        subtitle_filter = ",subtitles=filename='" + subpath + "':force_style='FontName=Arial,FontSize=20,Outline=2,Shadow=1,Alignment=2,MarginV=100'"
         vf = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280" + subtitle_filter
+
+        update(progress=78, message="Đang ghép giọng Việt, ambience, hiệu ứng và phụ đề...")
         if voice_file.exists():
             mux_cmd = [
                 ffmpeg, "-y", "-i", str(silent_video), "-i", str(voice_file), "-i", str(ambience), "-i", str(sfx_file),
-                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.12[b];[3:a]volume=0.35[s];[v][b][s]amix=inputs=3:duration=longest:dropout_transition=2[a]",
+                "-filter_complex", "[1:a]volume=1.0[v];[2:a]volume=0.12[b];[3:a]volume=0.35[s];[v][b][s]amix=inputs=3:duration=first:dropout_transition=2[a]",
                 "-vf", vf, "-map", "0:v:0", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "25", "-c:a", "aac", "-b:a", "160k", "-shortest", str(final_video)
             ]
@@ -511,17 +485,17 @@ def render_worker(job_id: str, project_id: str, episode_index: int, profile: str
                 "-vf", vf, "-map", "0:v:0", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
                 "-crf", "25", "-c:a", "aac", "-shortest", str(final_video)
             ]
-        update(progress=88, message="Đang xuất video dọc 9:16, phụ đề và âm thanh...")
+        update(progress=90, message="Đang xuất video dọc 9:16...")
         mux = subprocess.run(mux_cmd, capture_output=True, text=True, timeout=2400)
         if mux.returncode != 0:
             raise RuntimeError("FFmpeg xuất video lỗi: " + (mux.stderr or "")[-3000:])
         rel = final_video.relative_to(PROJECTS / project_id).as_posix()
-        project.setdefault("episode_status", {})[str(episode_number)] = "rendered"
+        project.setdefault("episode_status", {})[str(episode_index + 1)] = "rendered"
+        project.setdefault("render_info", {})[str(episode_index + 1)] = render_info
         save_project(project)
-        update(status="done", progress=100, message="Xuất phim hoàn tất.", video_url="/media/" + project_id + "/" + rel)
+        update(status="done", progress=100, message="Xuất phim từ ảnh hoàn tất.", video_url="/media/" + project_id + "/" + rel)
     except Exception as exc:
         update(status="error", progress=100, message=str(exc))
-
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "ViettoonStudio/0.1"
