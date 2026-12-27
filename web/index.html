@@ -132,6 +132,20 @@ function setPage(page){
 }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
 
+async function loadSettings(){
+  try{
+    const response=await api("/api/settings");const s=response.settings||{};
+    if(s.ai_provider) $("provider").value=s.ai_provider;
+    if(s.ollama_model) $("ollamaModel").value=s.ollama_model;
+    if(s.ollama_url) $("ollamaUrl").value=s.ollama_url;
+    if(s.gemini_model) $("geminiModel").value=s.gemini_model;
+    if(s.voice) $("voice").value=s.voice;
+    if(s.blender_path) $("blenderPath").value=s.blender_path;
+    if(s.ffmpeg_path) $("ffmpegPath").value=s.ffmpeg_path;
+    if(s.render_profile) $("renderProfile").value=s.render_profile;
+    if(s.has_gemini_key) $("geminiKey").placeholder="Đã lưu API key (để trống để giữ nguyên)";
+  }catch(e){console.warn("Could not load local settings",e);}
+}
 async function refreshStatus(){
   try{
     const s=await api("/api/status");state.status=s;
@@ -286,7 +300,7 @@ async function saveSettings(){
 $("saveSettings").addEventListener("click",saveSettings);
 $("checkStatus").addEventListener("click",refreshStatus);
 $("refreshLibrary").addEventListener("click",loadLibrary);
-refreshStatus();loadLibrary();
+loadSettings();refreshStatus();loadLibrary();
 </script>
 </body>
 </html>
