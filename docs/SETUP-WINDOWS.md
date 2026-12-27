@@ -17,6 +17,8 @@ Bản này dùng **ảnh nhân vật PNG nền trong suốt + ảnh bối cảnh
 
 Không cần Blender cho đường dựng video ảnh hiện tại.
 
+Nếu có một máy khác có GPU chạy ComfyUI, có thể kết nối để studio tự tạo ảnh nhân vật và địa điểm. Máy Vivobook Intel Graphics không phải máy chạy diffusion local phù hợp.
+
 ## 2. Tải dự án
 
 Mở PowerShell tại thư mục muốn lưu dự án:
@@ -96,7 +98,11 @@ Trong thư mục tập sẽ có file giọng, SRT, video ảnh chuyển động 
 - rembg: https://github.com/danielgatis/rembg — tách nền ảnh nhân vật chạy cục bộ.
 - OpenToonz: https://github.com/opentoonz/opentoonz — tùy chọn nếu muốn chỉnh tay cảnh 2D/khung hình.
 
-Studio hiện tạo prompt và nhận ảnh tải lên; chưa tự gửi job sang ComfyUI. Không phải mọi dịch vụ tạo ảnh trên mạng đều miễn phí hoặc không giới hạn.
+Studio có nút tự tạo ảnh nhân vật và bối cảnh qua ComfyUI API nếu máy chủ ComfyUI truy cập được. Trong Cấu hình, nhập ComfyUI API URL (ví dụ http://192.168.1.20:8188) và tên checkpoint chính xác đang có trên máy chủ (mặc định sd_xl_base_1.0.safetensors). Sau đó vào Thế giới & nhân vật và bấm “Tạo ảnh tự động bằng ComfyUI”. Máy chủ phải có checkpoint tương thích trong models/checkpoints.
+
+Để dùng máy khác trong mạng riêng, ComfyUI cần bật chế độ lắng nghe địa chỉ mạng phù hợp. Chỉ cho phép máy tin cậy truy cập, không mở ComfyUI trực tiếp ra Internet. ComfyUI API button hiện tạo ảnh nhân vật và địa điểm; ảnh nền riêng từng cảnh vẫn có thể tạo thủ công từ prompt.
+
+Nếu rembg[cpu] chưa được cài, ảnh nhân vật ComfyUI có thể vẫn còn nền. Cài rembg rồi dùng nút Tách nền ở từng nhân vật. Không phải mọi dịch vụ tạo ảnh hoặc máy chủ GPU trên mạng đều miễn phí hoặc không giới hạn.
 
 ## 8. Hiểu về số lượng frame
 
