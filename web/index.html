@@ -62,8 +62,18 @@ video{width:min(100%,390px);aspect-ratio:9/16;background:#03060c;border-radius:1
           <div class="field"><label for="duration">Độ dài mỗi tập</label><select id="duration"><option value="45">45 giây</option><option value="60" selected>60 giây</option><option value="75">75 giây</option><option value="90">90 giây</option></select></div>
           <div class="field"><label for="style">Phong cách 3D</label><select id="style"><option>Hoạt hình 3D low-poly, dễ thương, điện ảnh</option><option>3D clay animation, đất nặn</option><option>3D fantasy, màu sắc rực rỡ</option><option>3D dark comedy, ánh sáng tương phản</option><option>3D stylized realism, mềm mại</option></select></div>
         </div>
-        <div class="actions"><button id="generateBtn">✦ Dựng thế giới phim</button><button class="secondary" id="exampleBtn">Dùng ý tưởng mẫu</button></div>
+        <div class="callout" style="margin-top:14px">
+          <label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input id="produceShotBackgrounds" type="checkbox" checked style="width:auto"> Tạo ảnh nền riêng cho từng cảnh</label>
+          <label style="display:flex;align-items:center;gap:8px;margin:6px 0"><input id="produceCharacterPoses" type="checkbox" checked style="width:auto"> Tạo pose riêng cho nhân vật trong từng cảnh</label>
+          <p class="small muted">Bật cả hai sẽ tạo nhiều ảnh hơn và cần GPU ComfyUI. Nhân vật sẽ được tạo pose theo storyboard thay vì chỉ trượt một ảnh tĩnh.</p>
+        </div>
+        <div class="actions"><button id="generateBtn">🚀 Sản xuất trọn bộ series</button><button class="secondary" id="exampleBtn">Dùng ý tưởng mẫu</button></div>
         <div id="generateStatus" class="small muted" style="margin-top:10px"></div>
+        <div id="productionPanel" class="panel hidden" style="margin-top:14px">
+          <div class="section-head"><div><h3 id="productionTitle">Đang sản xuất…</h3><p id="productionMessage" class="muted small">Khởi tạo pipeline</p></div><span id="productionPercent" class="pill">0%</span></div>
+          <div class="progress"><span id="productionBar"></span></div>
+          <div id="productionVideos" style="margin-top:12px"></div>
+        </div>
       </div>
       <div class="panel">
         <div class="section-head"><div><h2>Pipeline đang có</h2><p class="muted small">Những khâu được nối trong phiên bản đầu.</p></div></div>
@@ -165,17 +175,66 @@ async function refreshStatus(){
 async function createSeries(){
   const idea=$("idea").value.trim();
   if(idea.length<2){toast("Nhập ý tưởng trước đã.",true);return;}
-  const btn=$("generateBtn");btn.disabled=true;btn.textContent="Đang xây thế giới…";
-  $("generateStatus").textContent="Đang viết cốt truyện, dàn nhân vật, bối cảnh và các cú móc cuối tập. Model local có thể cần vài phút.";
+  const btn=$("generateBtn");btn.disabled=true;btn.textContent="Đang sản xuất…";
+  $("productionPanel").classList.remove("hidden");
+  $("productionTitle").textContent="AI Animation Factory đang làm việc";
+  $("productionMessage").textContent="Đang gửi ý tưởng tới Story Engine…";
+  $("productionPercent").textContent="0%";
+  $("productionBar").style.width="0%";
+  $("productionVideos").innerHTML="";
+  $("generateStatus").textContent="Một pipeline duy nhất đang chạy: viết truyện → tạo nhân vật và bối cảnh → tạo pose/cảnh → giọng Việt → phụ đề → render tất cả tập.";
   try{
-    const data=await api("/api/generate",{idea,episode_count:Number($("episodeCount").value),duration:Number($("duration").value),style:$("style").value});
-    state.project=data.project;state.selected=0;
-    renderProjectOverview();renderBible();renderEpisodes();
-    $("generateStatus").textContent="Đã tạo xong: "+state.project.title+" · "+state.project.episodes.length+" tập · chế độ "+state.project.generation_mode;
-    toast("Đã tạo series. Mở Đạo diễn tập phim để tạo giọng và render.");
-    setPage("create");
-  }catch(e){$("generateStatus").textContent=e.message;toast(e.message,true);}
-  finally{btn.disabled=false;btn.textContent="✦ Dựng thế giới phim";}
+    const data=await api("/api/production/start",{
+      idea,
+      episode_count:Number($("episodeCount").value),
+      duration:Number($("duration").value),
+      style:$("style").value,
+      include_shots:$("produceShotBackgrounds").checked,
+      include_poses:$("produceCharacterPoses").checked,
+      profile:"preview"
+    });
+    pollProduction(data.job_id);
+  }catch(e){
+    $("productionTitle").textContent="Chưa thể bắt đầu sản xuất";
+    $("productionMessage").textContent=e.message;
+    $("generateStatus").textContent=e.message;
+    toast(e.message,true);
+    btn.disabled=false;btn.textContent="🚀 Sản xuất trọn bộ series";
+  }
+}
+async function pollProduction(id){
+  try{
+    const result=await api("/api/job/"+id);const job=result.job;
+    const progress=job.progress||0;
+    $("productionPercent").textContent=progress+"%";
+    $("productionBar").style.width=progress+"%";
+    $("productionMessage").textContent=job.message||"Đang xử lý…";
+    if(job.project_title) $("productionTitle").textContent=job.project_title;
+    if(job.status==="done"){
+      const loaded=await api("/api/project?id="+encodeURIComponent(job.project_id));
+      state.project=loaded.project;state.selected=0;
+      renderProjectOverview();renderBible();renderEpisodes();
+      const videos=job.videos||[];
+      $("productionVideos").innerHTML='<div class="callout good">Đã hoàn tất '+videos.length+' tập. '+(job.assets_created||0)+' tài sản hình ảnh đã được tạo.</div>'+
+        videos.map(v=>'<div class="library-row"><div><b>Tập '+v.episode+': '+escapeHtml(v.title)+'</b><div class="small muted">MP4 dọc 9:16</div></div><a href="'+v.url+'" download="viettoon-episode-'+v.episode+'.mp4">Tải video</a></div>').join("")+
+        ((job.warnings||[]).length?'<div class="callout warn">'+job.warnings.map(escapeHtml).join("<br>")+'</div>':"");
+      $("generateStatus").textContent="Đã sản xuất hoàn chỉnh: "+state.project.title;
+      $("generateBtn").disabled=false;$("generateBtn").textContent="🚀 Sản xuất trọn bộ series";
+      toast("Series đã được sản xuất xong.");
+      loadLibrary();return;
+    }
+    if(job.status==="error"){
+      $("productionTitle").textContent="Quy trình bị dừng";
+      $("generateStatus").textContent=job.message;
+      $("generateBtn").disabled=false;$("generateBtn").textContent="🚀 Sản xuất trọn bộ series";
+      toast(job.message,true);return;
+    }
+    state.jobTimer=setTimeout(()=>pollProduction(id),1800);
+  }catch(e){
+    $("productionMessage").textContent=e.message;
+    $("generateBtn").disabled=false;$("generateBtn").textContent="🚀 Sản xuất trọn bộ series";
+    toast(e.message,true);
+  }
 }
 $("generateBtn").addEventListener("click",createSeries);
 $("exampleBtn").addEventListener("click",()=>{$("idea").value="Một củ hành thối bị đuổi khỏi khu chợ, rồi phát hiện mình là chìa khóa mở cánh cửa dưới lòng đất. Hãy phát triển thành thế giới có nhiều nhân vật, bí mật, đồng minh và một phản diện có lý do riêng.";});
