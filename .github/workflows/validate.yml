@@ -15,8 +15,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
       - name: Check Python syntax
-        run: python -m py_compile server.py audio_engine.py blender/render_episode.py
+        run: python -m py_compile server.py audio_engine.py image_animation.py blender/render_episode.py
       - name: Check JSON config
         run: python -m json.tool config.example.json
       - name: Run unit tests
