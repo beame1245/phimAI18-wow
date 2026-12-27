@@ -31,6 +31,8 @@ A local-first Vietnamese-first studio for turning a single idea into an episodic
 
 ## Windows quick start
 
+For the full step-by-step guide, see [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md). The known limits and next development stages are in [docs/ROADMAP.md](docs/ROADMAP.md).
+
 1. Install **Python 3.11+**.
 2. Install **Blender** and **FFmpeg** and ensure both commands are available in PATH. If Blender is not in PATH, set its full path in Settings.
 3. Install **Ollama** and pull a small model, for example: ollama pull qwen3.5:4b
@@ -84,7 +86,7 @@ Start with Preview. A one-minute episode may take much longer than one minute to
 
 ## Safety and rights
 
-Create original characters and stories. Do not upload private material or another person's voice/photo without permission. Review each episode before publishing. The app does not auto-publish to social accounts.
+Create original characters and stories. Review AI-generated scripts, voice audio and rendered scenes before exporting. The first release is a local prototype, not a finished generative-video platform. Do not upload private material or another person's voice/photo without permission. Review each episode before publishing. The app does not auto-publish to social accounts.
 
 ## License
 
