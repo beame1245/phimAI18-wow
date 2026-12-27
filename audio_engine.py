@@ -112,6 +112,7 @@ def create_sfx_track(output_wav: str | Path, duration: float, markers: list[floa
     total = int(sample_rate * duration)
     buffer = [0.0] * total
     events = markers or [0.15]
+    rng = random.Random(2027)
     base = 260.0 if mood in {"mystery", "dark", "bí ẩn"} else 420.0
     for event_index, start in enumerate(events):
         start_sample = max(0, int(float(start) * sample_rate))
@@ -122,7 +123,7 @@ def create_sfx_track(output_wav: str | Path, duration: float, markers: list[floa
             freq = base + (850.0 * progress if event_index % 2 == 0 else 420.0 * (1 - progress))
             envelope = math.exp(-5.0 * progress) * min(1.0, progress * 12.0)
             tone = math.sin(math.tau * freq * t) * 0.13
-            fizz = (random.Random(j + event_index).random() - 0.5) * 0.028
+            fizz = (rng.random() - 0.5) * 0.028
             buffer[start_sample + j] += (tone + fizz) * envelope
     with wave.open(str(output_wav), "wb") as wav:
         wav.setnchannels(1)
