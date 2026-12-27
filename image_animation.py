@@ -112,7 +112,8 @@ def render_episode_images(
     assets = project.get("assets", {})
     characters = assets.get("characters", {})
     locations = assets.get("locations", {})
-    if not locations:
+    shot_assets = assets.get("shots", {})
+    if not locations and not shot_assets:
         raise RuntimeError("Chưa có ảnh bối cảnh. Vào Thế giới & nhân vật để tải ảnh nền cho từng địa điểm.")
     if not characters:
         raise RuntimeError("Chưa có ảnh nhân vật PNG nền trong suốt. Vào Thế giới & nhân vật để tải ảnh nhân vật.")
@@ -144,7 +145,12 @@ def render_episode_images(
         if not path.is_relative_to(root) or not path.is_file():
             continue
         character_images[key] = _load_rgba(path)
-    if not location_images:
+    shot_images: dict[str, Image.Image] = {}
+    for key, rel in shot_assets.items():
+        path = (root / rel).resolve()
+        if path.is_relative_to(root) and path.is_file():
+            shot_images[key] = Image.open(path).convert("RGB")
+    if not location_images and not shot_images:
         raise RuntimeError("Không đọc được ảnh bối cảnh. Tải lại PNG/JPG hợp lệ.")
     if not character_images:
         raise RuntimeError("Không đọc được ảnh nhân vật. Dùng PNG nền trong suốt.")
@@ -163,10 +169,12 @@ def render_episode_images(
     try:
         for shot_index, shot in enumerate(shots):
             location_name = str(shot.get("location", ""))
-            background = location_images.get(location_name)
+            shot_key = "ep" + str(episode_index + 1).zfill(2) + "_scene" + str(shot_index + 1).zfill(2)
+            background = shot_images.get(shot_key) or location_images.get(location_name)
             if background is None:
-                # Fall back to the first uploaded location, never to 3D primitives.
-                background = next(iter(location_images.values()))
+                # Fall back to the first imported environment plate, never to 3D primitives.
+                available_backgrounds = list(location_images.values()) or list(shot_images.values())
+                background = available_backgrounds[0]
             duration = max(2.0, min(24.0, float(shot.get("duration_seconds", 8))))
             count = max(1, int(round(duration * fps)))
             selected_actors = []
