@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viettoon Studio — AI Animated Series</title>
+<style>
+:root{--bg:#090d16;--panel:#111827;--panel2:#182235;--line:#273449;--text:#eef3fb;--muted:#9aabc2;--accent:#a78bfa;--accent2:#68d7c1;--warn:#f6c76b;--danger:#ff8d9a;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 70% -10%,#25214a 0,#090d16 42%);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:11px 15px;background:var(--accent);color:#171226;font-weight:750}button.secondary{background:#26344c;color:var(--text);border:1px solid #344661}button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{width:100%;background:#0b1220;border:1px solid #34445d;color:var(--text);border-radius:11px;padding:11px 12px;outline:none}textarea{resize:vertical;min-height:105px}label{display:block;color:#c9d5e5;font-size:13px;font-weight:700;margin:0 0 7px}.muted{color:var(--muted)}.small{font-size:12px}.hidden{display:none!important}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}.sidebar{padding:24px 16px;border-right:1px solid var(--line);background:rgba(8,13,24,.82);position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:11px;margin:0 0 28px;padding:0 8px}.brandmark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#9f83f6,#49d6bd);display:grid;place-items:center;color:#101626;font-size:23px;font-weight:900}.brand strong{display:block;font-size:17px;letter-spacing:.2px}.brand span{color:var(--muted);font-size:11px}
+.nav{display:grid;gap:7px}.nav button{width:100%;text-align:left;background:transparent;color:#9eacc0;border:1px solid transparent;font-weight:650}.nav button.active,.nav button:hover{background:#1a2335;border-color:#2e3d56;color:#fff}.nav button .ico{display:inline-block;width:27px;color:var(--accent2)}
+.side-note{position:absolute;bottom:18px;left:16px;right:16px;background:#111b2b;border:1px solid var(--line);border-radius:15px;padding:13px;color:var(--muted);font-size:12px}
+main{padding:26px clamp(16px,3vw,42px) 60px;max-width:1500px;width:100%;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.eyebrow{color:var(--accent2);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.6px}.topbar h1{font-size:25px;margin:3px 0 0}.status-row{display:flex;gap:7px;flex-wrap:wrap}.pill{border:1px solid var(--line);background:#101929;color:#b8c6d9;border-radius:30px;padding:6px 10px;font-size:11px}.pill.ok{color:#7ce1c8;border-color:#245c55}.pill.bad{color:#ffb4bb;border-color:#69404a}
+.panel{background:linear-gradient(155deg,rgba(24,34,53,.96),rgba(14,22,36,.96));border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 18px 45px rgba(0,0,0,.14);margin-bottom:18px}.panel h2{font-size:18px;margin:0 0 7px}.panel h3{font-size:15px;margin:0 0 8px}.panel p{margin:5px 0 0}.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}.grid2{display:grid;grid-template-columns:1.3fr .7fr;gap:18px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:13px}.field{min-width:0}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.hero{background:linear-gradient(120deg,rgba(111,87,190,.22),rgba(47,181,163,.1));border:1px solid #4c4770;border-radius:20px;padding:25px;margin-bottom:18px}.hero h2{font-size:26px;margin:0 0 7px}.hero p{color:#c1cbe0;max-width:760px}
+.metric{background:#101a2a;border:1px solid var(--line);border-radius:14px;padding:14px}.metric .num{font-size:26px;font-weight:850}.metric .cap{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.character{background:#0e1726;border:1px solid #2a3a52;border-radius:15px;padding:14px}.avatar{width:38px;height:38px;border-radius:12px;background:#28314e;display:grid;place-items:center;font-size:20px;margin-bottom:10px}.character strong{display:block}.character .role{color:var(--accent2);font-size:12px;margin:2px 0 8px}.character p{font-size:12px;color:#b5c1d2}
+.episode-list{display:grid;gap:10px}.episode{border:1px solid var(--line);background:#0e1726;border-radius:14px;padding:14px;cursor:pointer;transition:.15s}.episode:hover,.episode.selected{border-color:var(--accent);background:#191b31}.ep-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.ep-no{font-size:11px;color:var(--accent2);font-weight:850}.episode h3{margin:4px 0}.episode p{font-size:12px;color:var(--muted)}
+.shot{background:#0b1421;border:1px solid #28364b;border-radius:12px;padding:12px;margin:9px 0}.shot-head{display:flex;justify-content:space-between;color:var(--accent2);font-size:11px;font-weight:800}.shot p{font-size:13px;margin:7px 0;color:#c5d0e0}.shot .dialogue{color:#f3d48c}
+.callout{background:#171f31;border:1px solid #354564;border-radius:12px;padding:12px;color:#bdcce0;font-size:12px}.callout.warn{border-color:#665532;color:#f3dba3}.callout.good{border-color:#285a53;color:#a4ead8}
+.progress{height:9px;border-radius:20px;background:#0a1120;overflow:hidden;border:1px solid var(--line)}.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#a78bfa,#68d7c1);transition:width .3s}
+video{width:min(100%,390px);aspect-ratio:9/16;background:#03060c;border-radius:15px;border:1px solid var(--line)}.video-wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.library-row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0e1726;border:1px solid var(--line);padding:12px;border-radius:12px;margin:8px 0}.toast{position:fixed;right:22px;bottom:22px;z-index:20;max-width:420px;padding:13px 17px;background:#202b40;border:1px solid #536681;border-radius:14px;box-shadow:0 14px 35px #0009}.toast.error{border-color:#8a4853}.divider{height:1px;background:var(--line);margin:16px 0}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.sidebar{position:relative;height:auto;padding:12px;border-right:0;border-bottom:1px solid var(--line)}.brand{margin:0 0 8px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;width:auto}.side-note{display:none}main{padding:18px 14px}.grid2{grid-template-columns:1fr}}
+@media(max-width:600px){.formgrid,.grid3{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}.hero h2{font-size:22px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand"><div class="brandmark">V</div><div><strong>VIETTOON STUDIO</strong><span>AI animated series lab</span></div></div>
+  <nav class="nav">
+    <button class="active" data-page="create"><span class="ico">✦</span> Tạo series</button>
+    <button data-page="bible"><span class="ico">◈</span> Thế giới & nhân vật</button>
+    <button data-page="episodes"><span class="ico">▤</span> Đạo diễn tập phim</button>
+    <button data-page="library"><span class="ico">▣</span> Thư viện series</button>
+    <button data-page="settings"><span class="ico">⚙</span> Cấu hình</button>
+  </nav>
+  <div class="side-note">Bản 0.1 · Chạy local trên máy.<br>Không tự đăng video lên mạng xã hội.</div>
+</aside>
+<main>
+  <div class="topbar">
+    <div><div class="eyebrow">Your idea → episodic animation</div><h1 id="pageTitle">Tạo series mới</h1></div>
+    <div class="status-row" id="statusPills"><span class="pill">Đang kiểm tra máy…</span></div>
+  </div>
+
+  <section id="page-create">
+    <div class="hero">
+      <div class="eyebrow">Từ một dòng ý tưởng đến cả thế giới phim</div>
+      <h2>Mày đưa ý tưởng. Studio lo phần còn lại.</h2>
+      <p>Viết một câu thật ngắn. Story Engine phát triển cốt truyện, dàn nhân vật, thế giới, từng tập, từng cảnh, lời thoại và cú móc cuối tập.</p>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="section-head"><div><h2>Ý tưởng gốc</h2><p class="muted small">Không cần viết thành truyện. Chỉ cần hạt giống ý tưởng.</p></div><span class="pill">01 / STORY</span></div>
+        <label for="idea">Ý tưởng của mày</label>
+        <textarea id="idea" rows="4" placeholder="Ví dụ: Một củ hành thối bị đuổi khỏi khu chợ, nhưng phát hiện mình là chìa khóa mở cánh cửa dưới lòng đất..."></textarea>
+        <div class="formgrid">
+          <div class="field"><label for="episodeCount">Số tập</label><select id="episodeCount"><option>3</option><option selected>5</option><option>6</option><option>8</option><option>10</option><option>12</option></select></div>
+          <div class="field"><label for="duration">Độ dài mỗi tập</label><select id="duration"><option value="45">45 giây</option><option value="60" selected>60 giây</option><option value="75">75 giây</option><option value="90">90 giây</option></select></div>
+          <div class="field"><label for="style">Phong cách 3D</label><select id="style"><option>Hoạt hình 3D low-poly, dễ thương, điện ảnh</option><option>3D clay animation, đất nặn</option><option>3D fantasy, màu sắc rực rỡ</option><option>3D dark comedy, ánh sáng tương phản</option><option>3D stylized realism, mềm mại</option></select></div>
+        </div>
+        <div class="actions"><button id="generateBtn">✦ Dựng thế giới phim</button><button class="secondary" id="exampleBtn">Dùng ý tưởng mẫu</button></div>
+        <div id="generateStatus" class="small muted" style="margin-top:10px"></div>
+      </div>
+      <div class="panel">
+        <div class="section-head"><div><h2>Pipeline đang có</h2><p class="muted small">Những khâu được nối trong phiên bản đầu.</p></div></div>
+        <div class="metric" style="margin-bottom:9px"><div class="num">13</div><div class="cap">Bộ phận trong studio</div></div>
+        <div class="callout good">✓ Viết series bằng Ollama local<br>✓ Nhân vật & bối cảnh có hồ sơ<br>✓ Chia tập và storyboard<br>✓ Giọng đọc tiếng Việt + SRT<br>✓ Dựng cảnh 3D low-poly bằng Blender<br>✓ Ghép dọc 9:16 bằng FFmpeg</div>
+        <div class="callout warn" style="margin-top:10px">Đây là hoạt hình 3D cách điệu bằng hình khối và chuyển động camera. Chưa phải mô hình AI text-to-video chân thực.</div>
+      </div>
+    </div>
+    <div id="projectOverview" class="hidden"></div>
+  </section>
+
+  <section id="page-bible" class="hidden">
+    <div id="bibleContent"><div class="panel"><h2>Chưa có thế giới phim</h2><p class="muted">Tạo một series trước để xem hồ sơ nhân vật, bối cảnh và quy tắc nhất quán.</p></div></div>
+  </section>
+
+  <section id="page-episodes" class="hidden">
+    <div id="episodeWorkspace"><div class="panel"><h2>Chưa có tập phim</h2><p class="muted">Tạo series trước. Sau đó chọn tập để chỉnh lời dẫn, tạo giọng, phụ đề và render.</p></div></div>
+  </section>
+
+  <section id="page-library" class="hidden">
+    <div class="panel"><div class="section-head"><div><h2>Thư viện series</h2><p class="muted small">Các dự án được lưu trên máy này.</p></div><button class="secondary" id="refreshLibrary">Làm mới</button></div><div id="libraryList" class="muted">Đang tải…</div></div>
+  </section>
+
+  <section id="page-settings" class="hidden">
+    <div class="panel">
+      <div class="section-head"><div><h2>Cấu hình AI & dựng phim</h2><p class="muted small">API key lưu trong config.json trên máy, không nằm trong GitHub.</p></div><span class="pill">LOCAL CONFIG</span></div>
+      <div class="formgrid">
+        <div class="field"><label for="provider">Bộ viết truyện</label><select id="provider"><option value="ollama">Ollama (local, miễn phí)</option><option value="gemini">Gemini API (cần key)</option><option value="template">Template dự phòng</option></select></div>
+        <div class="field"><label for="ollamaModel">Tên model Ollama</label><input id="ollamaModel" value="qwen3.5:4b"></div>
+        <div class="field"><label for="ollamaUrl">Địa chỉ Ollama</label><input id="ollamaUrl" value="http://127.0.0.1:11434"></div>
+        <div class="field"><label for="geminiModel">Tên model Gemini</label><input id="geminiModel" value="gemini-3.8-flash"></div>
+        <div class="field"><label for="geminiKey">Gemini API key (tùy chọn)</label><input id="geminiKey" type="password" placeholder="Để trống nếu dùng Ollama"></div>
+        <div class="field"><label for="voice">Giọng tiếng Việt</label><select id="voice"><option value="vi-VN-NamMinhNeural">Nam Minh — nam</option><option value="vi-VN-HoaiMyNeural">Hoài Mỹ — nữ</option></select></div>
+        <div class="field"><label for="blenderPath">Đường dẫn blender.exe (nếu chưa có trong PATH)</label><input id="blenderPath" placeholder="C:\\Program Files\\Blender Foundation\\Blender 4.x\\blender.exe"></div>
+        <div class="field"><label for="ffmpegPath">Đường dẫn ffmpeg.exe (nếu chưa có trong PATH)</label><input id="ffmpegPath" placeholder="C:\\ffmpeg\\bin\\ffmpeg.exe"></div>
+        <div class="field"><label for="renderProfile">Chất lượng render mặc định</label><select id="renderProfile"><option value="preview">Preview — nhẹ hơn</option><option value="final">Final — 720 × 1280</option></select></div>
+      </div>
+      <div class="actions"><button id="saveSettings">Lưu cấu hình</button><button class="secondary" id="checkStatus">Kiểm tra lại kết nối</button></div>
+      <div id="settingsResult" class="small muted" style="margin-top:12px"></div>
+    </div>
+    <div class="panel"><h2>Độ tương thích phần cứng</h2><p class="muted">Intel Graphics không phải card AI rời. Story generation chạy qua Ollama CPU; Blender dựng low-poly bằng CPU/GPU đồ họa thông thường; Edge TTS cần internet; FFmpeg ghép video. Bản Final có thể render rất chậm trên laptop.</p><div id="hardwareDetails" class="callout" style="margin-top:12px">Đang kiểm tra…</div></div>
+  </section>
+  <div id="toast" class="toast hidden"></div>
+</main>
+</div>
+<script>
+const state = {project:null, selected:0, status:null, jobTimer:null};
+const $ = id => document.getElementById(id);
+function escapeHtml(value){return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function toast(message, error){const el=$("toast");el.textContent=message;el.className="toast"+(error?" error":"");setTimeout(()=>el.classList.add("hidden"),5200);}
+async function api(url, body){
+  const options = body === undefined ? {} : {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
+  const response=await fetch(url,options);
+  const data=await response.json();
+  if(!response.ok || data.error) throw new Error(data.error || "Có lỗi khi gọi API.");
+  return data;
+}
+function setPage(page){
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+  ["create","bible","episodes","library","settings"].forEach(p=>$("page-"+p).classList.toggle("hidden",p!==page));
+  const titles={create:"Tạo series mới",bible:"Thế giới & nhân vật",episodes:"Đạo diễn tập phim",library:"Thư viện series",settings:"Cấu hình studio"};
+  $("pageTitle").textContent=titles[page]||"Viettoon Studio";
+  if(page==="library") loadLibrary();
+  if(page==="bible") renderBible();
+  if(page==="episodes") renderEpisodes();
+}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
+
+async function refreshStatus(){
+  try{
+    const s=await api("/api/status");state.status=s;
+    const pills=[];
+    pills.push('<span class="pill '+(s.ollama.available?"ok":"bad")+'">Ollama '+(s.ollama.available?"online":"offline")+'</span>');
+    pills.push('<span class="pill '+(s.blender.available?"ok":"bad")+'">Blender '+(s.blender.available?"ready":"missing")+'</span>');
+    pills.push('<span class="pill '+(s.ffmpeg.available?"ok":"bad")+'">FFmpeg '+(s.ffmpeg.available?"ready":"missing")+'</span>');
+    $("statusPills").innerHTML=pills.join("");
+    $("hardwareDetails").innerHTML="Python "+escapeHtml(s.python)+" · Ollama "+(s.ollama.available?"đã kết nối":"chưa kết nối")+" · Model: "+escapeHtml(s.configured_model||"chưa chọn")+"<br>Blender: "+escapeHtml(s.blender.path||"chưa tìm thấy")+"<br>FFmpeg: "+escapeHtml(s.ffmpeg.path||"chưa tìm thấy");
+    if(s.provider) $("provider").value=s.provider;
+  }catch(e){$("statusPills").innerHTML='<span class="pill bad">Backend chưa chạy</span>';}
+}
+async function createSeries(){
+  const idea=$("idea").value.trim();
+  if(idea.length<2){toast("Nhập ý tưởng trước đã.",true);return;}
+  const btn=$("generateBtn");btn.disabled=true;btn.textContent="Đang xây thế giới…";
+  $("generateStatus").textContent="Đang viết cốt truyện, dàn nhân vật, bối cảnh và các cú móc cuối tập. Model local có thể cần vài phút.";
+  try{
+    const data=await api("/api/generate",{idea,episode_count:Number($("episodeCount").value),duration:Number($("duration").value),style:$("style").value});
+    state.project=data.project;state.selected=0;
+    renderProjectOverview();renderBible();renderEpisodes();
+    $("generateStatus").textContent="Đã tạo xong: "+state.project.title+" · "+state.project.episodes.length+" tập · chế độ "+state.project.generation_mode;
+    toast("Đã tạo series. Mở Đạo diễn tập phim để tạo giọng và render.");
+    setPage("create");
+  }catch(e){$("generateStatus").textContent=e.message;toast(e.message,true);}
+  finally{btn.disabled=false;btn.textContent="✦ Dựng thế giới phim";}
+}
+$("generateBtn").addEventListener("click",createSeries);
+$("exampleBtn").addEventListener("click",()=>{$("idea").value="Một củ hành thối bị đuổi khỏi khu chợ, rồi phát hiện mình là chìa khóa mở cánh cửa dưới lòng đất. Hãy phát triển thành thế giới có nhiều nhân vật, bí mật, đồng minh và một phản diện có lý do riêng.";});
+
+function renderProjectOverview(){
+  const p=state.project;if(!p)return;
+  $("projectOverview").classList.remove("hidden");
+  const mode=p.generation_mode==="ollama"?"Ollama local":p.generation_mode==="gemini"?"Gemini API":"Template dự phòng";
+  $("projectOverview").innerHTML=
+    '<div class="panel"><div class="section-head"><div><div class="eyebrow">Series đã tạo</div><h2>'+escapeHtml(p.title)+'</h2><p class="muted">'+escapeHtml(p.tagline)+'</p></div><span class="pill ok">'+mode+'</span></div>'+
+    '<p>'+escapeHtml(p.premise)+'</p><div class="grid3" style="margin-top:14px"><div class="metric"><div class="num">'+p.episodes.length+'</div><div class="cap">Tập phim</div></div><div class="metric"><div class="num">'+(p.characters||[]).length+'</div><div class="cap">Nhân vật</div></div><div class="metric"><div class="num">'+(p.locations||[]).length+'</div><div class="cap">Bối cảnh</div></div></div>'+
+    '<div class="actions"><button class="secondary" onclick="setPage(\\'bible\\')">Xem thế giới phim</button><button onclick="setPage(\\'episodes\\')">Đi tới các tập →</button></div>'+
+    '<p class="small muted" style="margin-top:10px">'+escapeHtml(p.generation_note||"")+'</p></div>';
+}
+function renderBible(){
+  const p=state.project;if(!p){return;}
+  const cast=(p.characters||[]).map((c,i)=>
+    '<div class="character"><div class="avatar">'+(["✦","◉","♟","❖","✿"][i%5])+'</div><strong>'+escapeHtml(c.name)+'</strong><div class="role">'+escapeHtml(c.role)+'</div><p><b>Ngoại hình:</b> '+escapeHtml(c.appearance)+'</p><p><b>Tính cách:</b> '+escapeHtml(c.personality)+'</p><p><b>Mục tiêu:</b> '+escapeHtml(c.goal)+'</p><p><b>Bí mật:</b> '+escapeHtml(c.secret)+'</p></div>'
+  ).join("");
+  const locs=(p.locations||[]).map(l=>'<div class="metric"><strong>'+escapeHtml(l.name)+'</strong><p class="muted small">'+escapeHtml(l.description)+'</p></div>').join("");
+  const rules=(p.continuity_rules||[]).map(r=>'<li>'+escapeHtml(r)+'</li>').join("");
+  const vb=p.visual_bible||{};
+  $("bibleContent").innerHTML=
+    '<div class="panel"><div class="eyebrow">World Builder & Continuity</div><h2>'+escapeHtml(p.title)+'</h2><p>'+escapeHtml(p.premise)+'</p><div class="divider"></div><h3>Mạch truyện mùa phim</h3><p class="muted">'+escapeHtml(p.season_arc)+'</p></div>'+
+    '<div class="panel"><h2>Hồ sơ thế giới hình ảnh</h2><div class="grid2"><div><b>Phong cách</b><p class="muted">'+escapeHtml(vb.style)+'</p><b>Bảng màu</b><p class="muted">'+escapeHtml(vb.palette)+'</p></div><div><b>Ánh sáng</b><p class="muted">'+escapeHtml(vb.lighting)+'</p><b>Ngôn ngữ camera</b><p class="muted">'+escapeHtml(vb.camera_language)+'</p></div></div><ul class="muted">'+(vb.world_rules||[]).map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul></div>'+
+    '<div class="panel"><div class="section-head"><div><h2>Dàn nhân vật</h2><p class="muted small">Ngoại hình và tính cách được lưu để dùng xuyên tập.</p></div><span class="pill">'+(p.characters||[]).length+' CAST</span></div><div class="grid3">'+(cast||'<p>Chưa có nhân vật</p>')+'</div></div>'+
+    '<div class="panel"><h2>World Builder — địa điểm</h2><div class="grid3">'+locs+'</div><div class="divider"></div><h3>Quy tắc continuity</h3><ul class="muted">'+rules+'</ul></div>';
+}
+function chooseEpisode(index){state.selected=index;renderEpisodes();}
+function renderEpisodes(){
+  const p=state.project;if(!p)return;
+  const eps=p.episodes||[];
+  const list=eps.map((ep,i)=>
+    '<div class="episode '+(i===state.selected?"selected":"")+'" data-ep="'+i+'"><div class="ep-top"><span class="ep-no">TẬP '+String(i+1).padStart(2,"0")+'</span><span class="pill">'+(ep.scenes||[]).length+' cảnh</span></div><h3>'+escapeHtml(ep.title)+'</h3><p>'+escapeHtml(ep.logline)+'</p><p><b>Cliffhanger:</b> '+escapeHtml(ep.cliffhanger)+'</p></div>'
+  ).join("");
+  const ep=eps[state.selected]||eps[0];
+  if(!ep){$("episodeWorkspace").innerHTML='<div class="panel">Chưa có tập phim.</div>';return;}
+  const scenes=(ep.scenes||[]).map((s,i)=>{
+    const dialogue=(s.dialogue||[]).map(d=>'<div class="dialogue">'+escapeHtml(d.character)+': '+escapeHtml(d.text)+'</div>').join("");
+    return '<div class="shot"><div class="shot-head"><span>CẢNH '+String(i+1).padStart(2,"0")+' · '+escapeHtml(s.duration_seconds||8)+'s</span><span>'+escapeHtml(s.camera||"medium")+'</span></div><p><b>'+escapeHtml(s.location)+'</b> — '+escapeHtml(s.action)+'</p><p class="small muted">'+escapeHtml(s.narration||"")+'</p>'+dialogue+'</div>';
+  }).join("");
+  $("episodeWorkspace").innerHTML=
+    '<div class="grid2"><div class="panel"><div class="section-head"><div><div class="eyebrow">Episode Director</div><h2>'+escapeHtml(p.title)+'</h2><p class="muted small">Chọn tập để chỉnh sửa và dựng phim.</p></div><span class="pill">'+eps.length+' EPISODES</span></div><div class="episode-list">'+list+'</div></div>'+
+    '<div><div class="panel"><div class="eyebrow">Selected episode</div><h2>Tập '+(state.selected+1)+': '+escapeHtml(ep.title)+'</h2><p class="muted">'+escapeHtml(ep.summary)+'</p><div class="callout warn" style="margin-top:12px"><b>Cuối tập — móc câu:</b><br>'+escapeHtml(ep.cliffhanger)+'</div><div class="divider"></div><label for="episodeNarration">Lời dẫn / kịch bản đọc</label><textarea id="episodeNarration" rows="8">'+escapeHtml(ep.narration||"")+'</textarea><div class="actions"><button class="secondary" id="saveEpisode">Lưu chỉnh sửa</button><button id="voiceEpisode">🎙 Tạo giọng Việt + SRT</button></div><div class="actions"><button id="renderPreview">▶ Render Preview</button><button class="secondary" id="renderFinal">Render Final</button></div><div id="jobPanel" class="hidden" style="margin-top:14px"><div class="small muted" id="jobMessage">Đang làm…</div><div class="progress" style="margin-top:7px"><span id="jobBar"></span></div><div id="videoResult" style="margin-top:12px"></div></div></div>'+
+    '<div class="panel"><div class="section-head"><div><h2>Storyboard</h2><p class="muted small">Các cảnh của tập này.</p></div><span class="pill">'+(ep.scenes||[]).length+' SHOTS</span></div>'+scenes+'</div></div></div>';
+  document.querySelectorAll("[data-ep]").forEach(el=>el.addEventListener("click",()=>chooseEpisode(Number(el.dataset.ep))));
+  $("saveEpisode").addEventListener("click",saveEpisode);
+  $("voiceEpisode").addEventListener("click",createVoice);
+  $("renderPreview").addEventListener("click",()=>startRender("preview"));
+  $("renderFinal").addEventListener("click",()=>startRender("final"));
+}
+async function saveEpisode(){
+  const p=state.project;if(!p)return;
+  p.episodes[state.selected].narration=$("episodeNarration").value;
+  try{await api("/api/save",{project:p});toast("Đã lưu tập phim.");}catch(e){toast(e.message,true);}
+}
+async function createVoice(){
+  const p=state.project;if(!p)return;
+  await saveEpisode();
+  const btn=$("voiceEpisode");btn.disabled=true;btn.textContent="Đang tạo giọng…";
+  try{
+    const res=await api("/api/tts",{project_id:p.id,episode_index:state.selected});
+    toast("Đã tạo giọng tiếng Việt và phụ đề SRT.");
+    $("jobPanel").classList.remove("hidden");
+    $("videoResult").innerHTML='<div class="callout good">Âm thanh và phụ đề đã tạo.</div><audio controls src="'+res.audio_url+'" style="width:100%;margin-top:8px"></audio><p><a href="'+res.subtitle_url+'" target="_blank">Mở file phụ đề SRT</a></p>';
+  }catch(e){toast(e.message,true);}
+  finally{btn.disabled=false;btn.textContent="🎙 Tạo giọng Việt + SRT";}
+}
+async function startRender(profile){
+  const p=state.project;if(!p)return;
+  await saveEpisode();
+  $("jobPanel").classList.remove("hidden");$("jobMessage").textContent="Đang gửi yêu cầu render…";$("jobBar").style.width="2%";$("videoResult").innerHTML="";
+  try{
+    const result=await api("/api/render",{project_id:p.id,episode_index:state.selected,profile});
+    pollJob(result.job_id);
+  }catch(e){$("jobMessage").textContent=e.message;toast(e.message,true);}
+}
+async function pollJob(id){
+  try{
+    const result=await api("/api/job/"+id);const job=result.job;
+    $("jobMessage").textContent=(job.message||"Đang xử lý")+" · "+(job.progress||0)+"%";
+    $("jobBar").style.width=(job.progress||0)+"%";
+    if(job.status==="done"){
+      $("videoResult").innerHTML='<div class="callout good">Render hoàn tất.</div><video controls playsinline src="'+job.video_url+'"></video><p><a href="'+job.video_url+'" download="viettoon-episode.mp4">Tải video MP4</a></p>';
+      toast("Đã xuất video tập "+(state.selected+1)+".");
+      loadLibrary();return;
+    }
+    if(job.status==="error"){toast(job.message,true);return;}
+    state.jobTimer=setTimeout(()=>pollJob(id),2500);
+  }catch(e){$("jobMessage").textContent=e.message;toast(e.message,true);}
+}
+async function loadLibrary(){
+  try{
+    const data=await api("/api/projects");
+    $("libraryList").innerHTML=(data.projects||[]).length?(data.projects||[]).map(p=>
+      '<div class="library-row"><div><b>'+escapeHtml(p.title)+'</b><div class="small muted">'+escapeHtml(p.tagline)+' · '+p.episode_count+' tập · '+escapeHtml(p.updated_at)+'</div></div><button class="secondary" data-load="'+escapeHtml(p.id)+'">Mở</button></div>'
+    ).join(""):'Chưa có series nào được lưu.';
+    document.querySelectorAll("[data-load]").forEach(b=>b.addEventListener("click",()=>loadProject(b.dataset.load)));
+  }catch(e){$("libraryList").textContent=e.message;}
+}
+async function loadProject(id){
+  try{
+    const data=await api("/api/project?id="+encodeURIComponent(id));state.project=data.project;state.selected=0;
+    renderProjectOverview();renderBible();renderEpisodes();toast("Đã mở series: "+state.project.title);setPage("create");
+  }catch(e){toast(e.message,true);}
+}
+async function saveSettings(){
+  const data={
+    ai_provider:$("provider").value,
+    ollama_model:$("ollamaModel").value.trim(),
+    ollama_url:$("ollamaUrl").value.trim(),
+    gemini_model:$("geminiModel").value.trim(),
+    gemini_api_key:$("geminiKey").value.trim(),
+    voice:$("voice").value,
+    blender_path:$("blenderPath").value.trim(),
+    ffmpeg_path:$("ffmpegPath").value.trim(),
+    render_profile:$("renderProfile").value
+  };
+  try{
+    const res=await api("/api/settings",data);
+    $("settingsResult").textContent="Cấu hình đã lưu. Gemini key: "+(res.settings.has_gemini_key?"đã lưu":"chưa có");
+    $("geminiKey").value="";
+    await refreshStatus();toast("Đã lưu cấu hình local.");
+  }catch(e){$("settingsResult").textContent=e.message;toast(e.message,true);}
+}
+$("saveSettings").addEventListener("click",saveSettings);
+$("checkStatus").addEventListener("click",refreshStatus);
+$("refreshLibrary").addEventListener("click",loadLibrary);
+refreshStatus();loadLibrary();
+</script>
+</body>
+</html>
