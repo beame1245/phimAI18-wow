@@ -2,6 +2,8 @@
   "ai_provider": "ollama",
   "ollama_url": "http://127.0.0.1:11434",
   "ollama_model": "qwen3.5:4b",
+  "comfyui_url": "http://127.0.0.1:8188",
+  "comfyui_checkpoint": "sd_xl_base_1.0.safetensors",
   "gemini_api_key": "",
   "gemini_model": "gemini-3.8-flash",
   "voice": "vi-VN-NamMinhNeural",
