@@ -97,7 +97,7 @@ video{width:min(100%,390px);aspect-ratio:9/16;background:#03060c;border-radius:1
         <div class="field"><label for="geminiModel">Tên model Gemini</label><input id="geminiModel" value="gemini-3.8-flash"></div>
         <div class="field"><label for="geminiKey">Gemini API key (tùy chọn)</label><input id="geminiKey" type="password" placeholder="Để trống nếu dùng Ollama"></div>
         <div class="field"><label for="voice">Giọng tiếng Việt</label><select id="voice"><option value="vi-VN-NamMinhNeural">Nam Minh — nam</option><option value="vi-VN-HoaiMyNeural">Hoài Mỹ — nữ</option></select></div>
-        <div class="field"><label for="blenderPath">Đường dẫn blender.exe (nếu chưa có trong PATH)</label><input id="blenderPath" placeholder="C:\\Program Files\\Blender Foundation\\Blender 4.x\\blender.exe"></div>
+        
         <div class="field"><label for="ffmpegPath">Đường dẫn ffmpeg.exe (nếu chưa có trong PATH)</label><input id="ffmpegPath" placeholder="C:\\ffmpeg\\bin\\ffmpeg.exe"></div>
         <div class="field"><label for="renderProfile">Chất lượng render mặc định</label><select id="renderProfile"><option value="preview">Preview — nhẹ hơn</option><option value="final">Final — 720 × 1280</option></select></div>
       </div>
@@ -140,7 +140,6 @@ async function loadSettings(){
     if(s.ollama_url) $("ollamaUrl").value=s.ollama_url;
     if(s.gemini_model) $("geminiModel").value=s.gemini_model;
     if(s.voice) $("voice").value=s.voice;
-    if(s.blender_path) $("blenderPath").value=s.blender_path;
     if(s.ffmpeg_path) $("ffmpegPath").value=s.ffmpeg_path;
     if(s.render_profile) $("renderProfile").value=s.render_profile;
     if(s.has_gemini_key) $("geminiKey").placeholder="Đã lưu API key (để trống để giữ nguyên)";
@@ -151,10 +150,10 @@ async function refreshStatus(){
     const s=await api("/api/status");state.status=s;
     const pills=[];
     pills.push('<span class="pill '+(s.ollama.available?"ok":"bad")+'">Ollama '+(s.ollama.available?"online":"offline")+'</span>');
-    pills.push('<span class="pill '+(s.blender.available?"ok":"bad")+'">Blender '+(s.blender.available?"ready":"missing")+'</span>');
+    pills.push('<span class="pill '+(s.image_engine.available?"ok":"bad")+'">Image engine '+(s.image_engine.available?"ready":"missing")+'</span>');
     pills.push('<span class="pill '+(s.ffmpeg.available?"ok":"bad")+'">FFmpeg '+(s.ffmpeg.available?"ready":"missing")+'</span>');
     $("statusPills").innerHTML=pills.join("");
-    $("hardwareDetails").innerHTML="Python "+escapeHtml(s.python)+" · Ollama "+(s.ollama.available?"đã kết nối":"chưa kết nối")+" · Model: "+escapeHtml(s.configured_model||"chưa chọn")+"<br>Blender: "+escapeHtml(s.blender.path||"chưa tìm thấy")+"<br>FFmpeg: "+escapeHtml(s.ffmpeg.path||"chưa tìm thấy");
+    $("hardwareDetails").innerHTML="Python "+escapeHtml(s.python)+" · Pillow "+(s.image_engine.available?"đã sẵn sàng":"chưa cài")+" · Ollama "+(s.ollama.available?"đã kết nối":"chưa kết nối")+" · Model: "+escapeHtml(s.configured_model||"chưa chọn")+"<br>FFmpeg: "+escapeHtml(s.ffmpeg.path||"chưa tìm thấy");
     if(s.provider) $("provider").value=s.provider;
   }catch(e){$("statusPills").innerHTML='<span class="pill bad">Backend chưa chạy</span>';}
 }
@@ -348,7 +347,6 @@ async function saveSettings(){
     gemini_model:$("geminiModel").value.trim(),
     gemini_api_key:$("geminiKey").value.trim(),
     voice:$("voice").value,
-    blender_path:$("blenderPath").value.trim(),
     ffmpeg_path:$("ffmpegPath").value.trim(),
     render_profile:$("renderProfile").value
   };
