@@ -1,119 +1,117 @@
 # Cài đặt Viettoon Studio trên Windows 10/11
 
-Hướng dẫn này dành cho máy Windows có RAM 16GB và đồ họa tích hợp Intel. Bản đầu dùng model ngôn ngữ chạy local qua Ollama, TTS tiếng Việt online, Blender dựng hoạt hình low-poly và FFmpeg ghép video.
+Bản này dùng **ảnh nhân vật PNG nền trong suốt + ảnh bối cảnh + chuyển động 2.5D**. Không cần cài Blender. RAM 16GB và Intel Graphics có thể chạy phần ghép ảnh; tạo ảnh AI nặng nên dùng một image generator riêng hoặc máy khác có GPU.
 
 ## 1. Cài các chương trình nền
 
-Cài theo thứ tự:
-
-1. **Python 3.11 hoặc mới hơn**: https://www.python.org/downloads/windows/
-   - Trong trình cài đặt, bật tùy chọn Add Python to PATH.
-   - Mở PowerShell mới và chạy: python --version
+1. **Python 3.11+**: https://www.python.org/downloads/windows/
+   - Trong cài đặt bật Add Python to PATH.
+   - Mở PowerShell mới và kiểm tra: python --version.
 2. **Ollama for Windows**: https://ollama.com/download/windows
-   - Mở PowerShell và chạy: ollama pull qwen3.5:4b
-   - Kiểm tra bằng: ollama list
-   - Nếu model của mày có tên khác, nhớ tên đó để nhập trong Settings.
-3. **Blender**: https://www.blender.org/download/
-   - Cài bản Windows 64-bit.
-   - Nếu trình cài đặt không thêm Blender vào PATH, sau này nhập đường dẫn đầy đủ tới blender.exe trong Settings.
-4. **FFmpeg**: https://ffmpeg.org/download.html
-   - Cài một bản build Windows có hỗ trợ H.264 và libass.
+   - Tải model nhỏ, ví dụ: ollama pull qwen3.5:4b.
+   - Kiểm tra bằng: ollama list.
+3. **FFmpeg**: https://ffmpeg.org/download.html
+   - Cài build Windows có H.264 và libass.
    - Thêm thư mục bin chứa ffmpeg.exe vào PATH.
-   - Mở PowerShell mới và chạy: ffmpeg -version
+   - Kiểm tra: ffmpeg -version.
+
+Không cần Blender cho đường dựng video ảnh hiện tại.
 
 ## 2. Tải dự án
 
-Mở PowerShell, chuyển tới thư mục muốn lưu dự án rồi chạy:
+Mở PowerShell tại thư mục muốn lưu dự án:
 
     git clone https://github.com/beame1245/phimAI18-wow.git
     cd phimAI18-wow
 
-Nếu chưa cài Git, mở trang GitHub của dự án, chọn Code → Download ZIP, giải nén rồi mở PowerShell tại thư mục vừa giải nén.
+Nếu không có Git, tải ZIP từ trang GitHub và giải nén.
 
 ## 3. Khởi động
 
 Nhấp đúp start_windows.bat.
 
-Lần đầu, chương trình tạo môi trường Python riêng và cài thư viện Edge TTS. Cần có internet cho bước này. Khi server chạy, trình duyệt mở địa chỉ:
+Ứng dụng tạo virtual environment, cài Pillow và Edge TTS, sau đó mở:
 
     http://127.0.0.1:8765
 
-Không đổi địa chỉ sang 0.0.0.0 và không mở cổng router. Đây là ứng dụng local, chỉ nên dùng trên máy của mày.
+Nếu trình duyệt không tự mở, nhập địa chỉ trên bằng tay. Giữ cửa sổ terminal chạy để backend tiếp tục hoạt động.
 
-## 4. Cấu hình AI
+## 4. Tạo series
 
-Trong ứng dụng, mở **Cấu hình**:
+1. Mở Tạo series.
+2. Nhập ý tưởng. Ví dụ: “Một củ hành thối bị đuổi khỏi khu chợ, rồi phát hiện cánh cửa bí mật dưới lòng đất.”
+3. Chọn số tập và khoảng 60 giây/tập.
+4. Chọn phong cách 2.5D/hoạt hình.
+5. Nhấn Dựng thế giới phim.
 
-- Bộ viết truyện: Ollama (local, miễn phí).
-- Địa chỉ Ollama: http://127.0.0.1:11434
-- Model: tên model đã cài bằng Ollama, mặc định là qwen3.5:4b.
-- Giọng: Nam Minh hoặc Hoài Mỹ.
-- Blender và FFmpeg: để trống nếu hai lệnh đã có trong PATH; nếu không, nhập đường dẫn exe đầy đủ.
-- Chọn Preview làm cấu hình render mặc định.
+Ollama tạo story bible, nhân vật, địa điểm, tập phim và storyboard. Nếu model không kết nối, app có thể tạo template dự phòng nhưng chất lượng sáng tạo sẽ đơn giản hơn.
 
-Nhấn Lưu cấu hình.
+## 5. Tạo hình nhân vật và bối cảnh
 
-Ứng dụng lưu thiết lập trong config.json ở máy cá nhân. File này đã được thêm vào .gitignore, nên API key không bị đẩy lên GitHub.
+Trong Thế giới & nhân vật:
 
-## 5. Tạo series đầu tiên
+### Nhân vật
+1. Copy prompt nhân vật.
+2. Dùng image generator để tạo một nhân vật toàn thân, đứng riêng, nền trong suốt, xuất PNG RGBA.
+3. Giữ ảnh tham chiếu này cho những ảnh tiếp theo để tránh thay đổi thiết kế nhân vật.
+4. Tải PNG lên đúng thẻ nhân vật.
 
-1. Mở **Tạo series**.
-2. Nhập một ý tưởng ngắn, ví dụ: “Một củ hành thối bị đuổi khỏi khu chợ và phát hiện có một cánh cửa bí mật dưới lòng đất”.
-3. Chọn 3–5 tập để thử đầu tiên.
-4. Chọn 60 giây và phong cách hoạt hình 3D low-poly.
-5. Nhấn **Dựng thế giới phim**.
+Nếu chỉ tạo được ảnh có nền, có thể cài công cụ tách nền tùy chọn. Mở terminal trong thư mục dự án và chạy:
 
-Nếu Ollama online và model đã tải, Story Engine gửi yêu cầu tới model local. Nếu không kết nối được, app tạo bản phác thảo dự phòng và ghi rõ điều đó; bản dự phòng không có chất lượng sáng tạo tương đương LLM.
+    .venv\Scripts\activate
+    pip install rembg[cpu]
 
-## 6. Tạo giọng, phụ đề và video
+Khởi động lại studio, tải ảnh nhân vật JPG/PNG lên rồi nhấn Tách nền. Lần đầu rembg có thể cần tải model nền.
 
-1. Mở **Đạo diễn tập phim**.
-2. Chọn tập.
-3. Chỉnh lời dẫn nếu cần rồi bấm **Lưu chỉnh sửa**.
-4. Bấm **Tạo giọng Việt + SRT**.
-5. Nghe lại MP3 và mở file phụ đề để kiểm tra.
-6. Bấm **Render Preview** trước. Khi ổn mới chọn **Render Final**.
+### Bối cảnh
+1. Copy prompt của từng địa điểm.
+2. Tạo ảnh môi trường dọc 9:16.
+3. Prompt yêu cầu không có người/nhân vật, để nhân vật PNG được ghép riêng.
+4. Tải ảnh lên địa điểm tương ứng.
 
-File sẽ nằm trong:
+### Ảnh nền riêng từng cảnh
+Trong Đạo diễn tập phim, copy prompt ở phần “Ảnh nền riêng cho từng cảnh”. Tạo background plate không có nhân vật và tải vào đúng cảnh. Nếu không có ảnh riêng, renderer dùng ảnh của địa điểm.
 
-    data/projects/<project-id>/episodes/ep-01/
+## 6. Tạo giọng, phụ đề và render
 
-Trong đó có thể có voice.mp3, voice.srt, các cảnh render trong shots/, video tạm và episode_final.mp4.
+1. Chọn tập và sửa lời dẫn.
+2. Nhấn Tạo giọng Việt + SRT.
+3. Nghe file MP3, xem phụ đề SRT.
+4. Tải ảnh nền riêng cho những cảnh quan trọng nếu cần.
+5. Nhấn Render Preview.
+6. Kiểm tra ảnh, vị trí nhân vật và nhịp cảnh.
+7. Khi ổn, chọn Render Final.
 
-## 7. Hiểu đúng về cấu hình Intel Graphics
+Ảnh và kết quả được lưu tại:
 
-- Viết truyện qua Ollama có thể chạy trên CPU. Model 4B dạng lượng tử hóa có thể chậm; đóng bớt ứng dụng nặng khi sinh nội dung.
-- Edge TTS cần internet vì nó gọi dịch vụ giọng đọc online.
-- Blender dựng hình low-poly bằng CPU trong bản hiện tại. Vì vậy render có thể rất chậm, đặc biệt ở Final.
-- Đây không phải mô hình text-to-video khổng lồ như các dịch vụ video AI điện toán đám mây. Nó chuyển storyboard thành cảnh 3D thủ tục, nhân vật hình khối và chuyển động camera.
-- Bắt đầu bằng Preview và 3 tập. Đừng render cả mùa ở Final ngay lần đầu.
+    data/projects/<project-id>/
 
-## 8. Lỗi thường gặp
+Trong thư mục tập sẽ có file giọng, SRT, video ảnh chuyển động và video MP4 cuối.
 
-### Ollama offline
-Mở ứng dụng Ollama. Trong PowerShell chạy ollama list. Nếu model không có, tải model bằng lệnh ollama pull tương ứng. Kiểm tra địa chỉ Ollama trong Settings.
+## 7. Image generator nên dùng
 
-### Model not found
-Tên trong Settings phải khớp một model mà lệnh ollama list hiển thị.
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI — công cụ mã nguồn mở để tạo ảnh bằng workflow node. Máy chỉ có Intel Graphics không phải môi trường phù hợp để chạy diffusion model lớn; có thể dùng máy khác có GPU hoặc máy chủ phù hợp.
+- LayerDiffuse cho ComfyUI: https://github.com/huchenlei/ComfyUI-layerdiffuse — workflow hỗ trợ tạo foreground có alpha/transparent.
+- IPAdapter Plus: https://github.com/cubiq/ComfyUI_IPAdapter_plus — dùng ảnh tham chiếu để giữ chủ thể/phong cách; upstream hiện ghi trạng thái maintenance-only.
+- rembg: https://github.com/danielgatis/rembg — tách nền ảnh nhân vật chạy cục bộ.
+- OpenToonz: https://github.com/opentoonz/opentoonz — tùy chọn nếu muốn chỉnh tay cảnh 2D/khung hình.
 
-### Edge TTS không tạo MP3
-Kiểm tra internet, thử lại sau. Đây là dịch vụ online, không được cam kết hoạt động liên tục và không phải mô hình offline.
+Studio hiện tạo prompt và nhận ảnh tải lên; chưa tự gửi job sang ComfyUI. Không phải mọi dịch vụ tạo ảnh trên mạng đều miễn phí hoặc không giới hạn.
 
-### Blender không tìm thấy
-Điền đường dẫn đầy đủ tới blender.exe trong Settings. Sửa ký hiệu phiên bản thành phiên bản thực tế đang cài.
+## 8. Hiểu về số lượng frame
 
-### FFmpeg không tìm thấy
-Điền đường dẫn đầy đủ tới ffmpeg.exe trong Settings hoặc thêm thư mục bin của FFmpeg vào PATH, sau đó khởi động lại studio.
+Một tập 60 giây ở 10 fps Preview tạo khoảng 600 frame. Final ở 15 fps tạo khoảng 900 frame. Đây là các frame được tạo bằng cách nội suy chuyển động giữa một số ảnh gốc; không phải AI phải sinh riêng hàng trăm/hàng nghìn ảnh khác nhau.
 
-### Render rất chậm
-Dùng Preview, giảm số tập/cảnh, đóng ứng dụng khác và thử lại. Một tập 60 giây có thể mất nhiều phút hoặc lâu hơn trên CPU laptop.
+## 9. Lỗi thường gặp
 
-### Trình duyệt báo không kết nối được
-Đảm bảo cửa sổ server còn chạy. Địa chỉ phải là http://127.0.0.1:8765. Nếu cổng 8765 đang bị dùng, đổi biến môi trường VIETTOON_PORT trước khi chạy server.
+- Không thấy Ollama: mở Ollama, kiểm tra ollama list.
+- Không có ảnh nhân vật: upload PNG nhân vật; tốt nhất phải có alpha trong suốt.
+- Nhân vật có nền vuông: dùng PNG nền trong suốt hoặc cài rembg.
+- Không có ảnh nền: tải ảnh vào từng địa điểm hoặc từng cảnh.
+- Không thấy FFmpeg: kiểm tra PATH hoặc nhập đường dẫn ffmpeg.exe trong Settings.
+- Render lâu: dùng Preview, giảm số cảnh hoặc resize ảnh đầu vào trước khi tải.
+- Giọng Việt không hoạt động: Edge TTS cần internet; thử lại sau.
 
-## 9. Dữ liệu và riêng tư
+## 10. Lưu ý riêng tư
 
-- Series và video được lưu cục bộ trong thư mục data.
-- Không có đăng tự động lên TikTok/YouTube.
-- Không nhập API key vào mã nguồn hoặc issue công khai.
-- Không gửi ảnh, giọng hoặc dữ liệu riêng tư của người khác khi chưa được phép.
+Ứng dụng chỉ mở trên 127.0.0.1. Không mở cổng router, không chia sẻ config.json và không đưa API key lên GitHub. Dự án không tự đăng lên TikTok.
